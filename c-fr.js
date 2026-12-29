@@ -37,7 +37,7 @@ function forms(v,t,s){
   if(aux==='avoir')return [a+' '+pp];
   const pl=p>=3,ends=[];
   if(s.g==='m')ends.push(pl?'s':'');else if(s.g==='f')ends.push(pl?'es':'e');else ends.push(...(pl?['s','es']:['','e']));
-  if(p===4&&!s.g)ends.push('','e');
+  if(p===4&&s.t==='vous')ends.push('','e');
   return [...new Set(ends)].map(e=>a+' '+pp+e);
 }
 const subj=(s,f)=>s.t==='je'&&VOY.test(f)?'j’':s.t+' ';
@@ -87,7 +87,7 @@ function conjGen(t,easy,all){
       const sol=`${R.pick(MARK[t])} ${subj(sb,w)}${w} ${R.pick(V[vb].c)}.`.replace('’ ','’');
       const goods=new Set();let guard=0;
       while(goods.size<3&&guard++<60){const vv=R.pick(vs);const l=sentence(vv,t,R.pick([...SUBP,...SUBN]),false);if(l!==sol)goods.add(l)}
-      return {t:'qcm',q:`Une seule phrase contient une erreur de conjugaison ${TAU[t]}. Laquelle ?`,ch:[sol,...goods],sol,h:HINT[t],x:`L’erreur est dans : « ${sol} »`,key:`${t}-err`};
+      return {t:'qcm',q:`Une seule phrase contient une erreur de conjugaison ${TAU[t]}. Laquelle ?`,ch:[sol,...goods],sol,h:HINT[t],x:`L’erreur est dans : « ${sol} » Il fallait écrire : ${subj(sb,forms(vb,t,sb)[0])}${forms(vb,t,sb)[0]}.`,key:`${t}-err`};
     }
     const s=R.pick(SUBN);const fs=forms(v,t,s);const others=['pres','fut','imp','pc'].filter(o=>o!==t);const src=R.pick(others);const f0=forms(v,src,s)[0];const c=R.pick(V[v].c);
     return {t:'in',q:`Récris le verbe ${TAU[t]} :\n« ${MARK[src][0]} ${s.t} ${f0} ${c}. »\n${MARK[t][0]} ${s.t} ___ ${c}.`,a:fs,sol:fs[0],h:HINT[t]+' Trouve d’abord l’infinitif du verbe.',x:`Le verbe est ${V[v].inf}. ${cap(TN[t])} : ${s.t} ${fs[0]}.`,key:`${t}-${v}-${s.p}`};
@@ -96,7 +96,7 @@ function conjGen(t,easy,all){
 CE2.CONJ={V,forms,subj,SUBP,SUBN,MARK,TAU,TN};
 const IRR=['aller','faire','dire','venir','pouvoir','voir','vouloir','prendre'];
 const g1=G1.map(x=>x[0]);
-const tbl=(v,t)=>`<table class="conj">${[0,1,2,3,4,5].map(p=>{const s=SUBP.find(x=>x.p===p);const f=forms(v,t,s)[0];return `<tr><td>${subj(s,f).trim()}${p===2?'/elle':p===5?'/elles':''}</td><td><b>${f}</b></td></tr>`}).join('')}</table>`;
+const tbl=(v,t)=>`<table class="conj">${[0,1,2,3,4,5].map(p=>{const s=SUBP.find(x=>x.p===p);const F=forms(v,t,s),f=F.length>1?F.slice(0,2).join(' / '):F[0];return `<tr><td>${subj(s,f).trim()}${p===2?'/elle':p===5?'/elles':''}</td><td><b>${f}</b></td></tr>`}).join('')}</table>`;
 
 theme({id:'FR-PRES-EA',mat:'FR',dom:'Conjugaison',titre:'Présent : être et avoir',comps:['FR.CONJ.PRES_ETRE','FR.CONJ.PRES_AVOIR'],
  cours:`<p>Le <b>présent</b> sert à dire ce qui se passe <b>maintenant</b> ou ce qui est toujours vrai.</p>
@@ -106,7 +106,7 @@ theme({id:'FR-PRES-EA',mat:'FR',dom:'Conjugaison',titre:'Présent : être et avo
  <p><b>Exemple :</b> Nous <b>sommes</b> en CE2 et nous <b>avons</b> une nouvelle maîtresse.</p>`,
  gen:conjGen('pres',['etre','avoir'],['etre','avoir'])});
 theme({id:'FR-PRES-ER',mat:'FR',dom:'Conjugaison',titre:'Présent : verbes en -er',comps:['FR.CONJ.PRES_G1'],
- cours:`<p>Les verbes dont l’infinitif finit par <b>-er</b> (chanter, jouer, parler…) sont les verbes du <b>1<sup>er</sup> groupe</b>. Ils se conjuguent tous pareil.</p>
+ cours:`<p>Les verbes dont l’infinitif finit par <b>-er</b> (chanter, jouer, parler…) sont les verbes du <b>1<sup>er</sup> groupe</b>. Ils se conjuguent tous pareil (sauf <b>aller</b>, qui est à part).</p>
  <p><b>La règle :</b> on enlève <b>-er</b> pour garder le <b>radical</b> (chant-), puis on ajoute les terminaisons :</p>
  <p class="big">-e, -es, -e, -ons, -ez, -ent</p>${tbl('chanter','pres')}
  <p class="tip"><b>Attention :</b> « ils chant<b>ent</b> » : le -ent ne se prononce pas, mais il faut l’écrire !</p>
@@ -162,7 +162,7 @@ theme({id:'FR-HOMO',mat:'FR',dom:'Orthographe',titre:'Les homophones : a / à, e
     return {t:'qcm',q:'Quelle phrase est bien écrite ?',ch:[fill(s,a),...[...wrong].slice(0,3)],sol:fill(s,a),h:'Fais l’astuce de remplacement pour chaque trou : avait, était, étaient, avaient.',x:`La bonne phrase : ${fill(s,a)}`,key:'hom4'}}
   const sets=lvl===1?['aa']:lvl===2?['aa','ee']:['aa','ee','ss','oo'];
   const k=R.pick(lvl===3?['ss','oo','ss','oo','ee','aa']:sets);const H=HOM[k];const [s,a]=R.pick(H.it);const w=pairOf[a];
-  return {t:'qcm',q:`Complète avec ${H.lab} :\n${s}`,ch:[a,w],keep:1,sol:s.replace('___',a),h:H.h,x:`${s.replace('___',a)} ${H.h.split('.')[0]}.`,key:'hom-'+k};
+  return {t:'qcm',q:`Complète avec ${H.lab} :\n${s}`,ch:[a,w],sol:s.replace('___',a),h:H.h,x:`${s.replace('___',a)} ${H.h.split('.')[0]}.`,key:'hom-'+k};
  }});
 
 /* ---------- groupe nominal ---------- */
@@ -171,10 +171,13 @@ const NOMI=[['cheval','m','chevaux'],['oiseau','m','oiseaux'],['jeu','m','jeux']
 const ADJ=[['petit','petite','petits','petites','av'],['grand','grande','grands','grandes','av'],['noir','noire','noirs','noires'],['vert','verte','verts','vertes'],['rond','ronde','ronds','rondes'],['bleu','bleue','bleus','bleues'],['joli','jolie','jolis','jolies','av']];
 const ADJI=[['gris','grise','gris','grises'],['blanc','blanche','blancs','blanches'],['beau','belle','beaux','belles','av'],['gentil','gentille','gentils','gentilles','av'],['nouveau','nouvelle','nouveaux','nouvelles','av'],['doux','douce','doux','douces']];
 const FEM=[['ami','amie'],['voisin','voisine'],['cousin','cousine'],['marchand','marchande'],['lion','lionne'],['chien','chienne']];
+/* un bel oiseau, un nouvel ami */
+const devant=(a,n)=>/^[aeiouéèh]/.test(n)?({beau:'bel',nouveau:'nouvel'}[a]||a):a;
 function gnPlural(nom,adjs){
+  if(/^(garçon|fille)$/.test(nom[0]))nom=R.pick(NOM.filter(x=>!/^(garçon|fille)$/.test(x[0])));
   const [n,g,pl]=nom;const ix=g==='m'?0:1;
   const before=adjs.filter(a=>a[4]),after=adjs.filter(a=>!a[4]);
-  const sg=[g==='m'?'un':'une',...before.map(a=>a[ix]),n,...after.map(a=>a[ix])].join(' ');
+  const sg=[g==='m'?'un':'une',...before.map(a=>g==='m'?devant(a[0],n):a[1]),n,...after.map(a=>a[ix])].join(' ');
   const pw=[...before.map(a=>a[ix+2]),pl,...after.map(a=>a[ix+2])].join(' ');
   const acc=['des '+pw];if(before.length)acc.push('de '+pw);
   return {sg,acc};
@@ -182,23 +185,24 @@ function gnPlural(nom,adjs){
 theme({id:'FR-GN',mat:'FR',dom:'Grammaire',titre:'Les accords dans le groupe nominal',comps:['FR.GRAM.GN'],
  cours:`<p>Le <b>groupe nominal</b> (GN) est formé d’un <b>déterminant</b>, d’un <b>nom</b> et parfois d’<b>adjectifs</b> : <i>une petite maison bleue</i>.</p>
  <p><b>La règle d’or :</b> dans le GN, tous les mots s’accordent avec le <b>nom</b>. Si le nom est au féminin, les adjectifs aussi. Si le nom est au pluriel, tous les mots prennent la marque du pluriel.</p>
- <p>un petit chat noir → <b>des</b> petit<b>s</b> chat<b>s</b> noir<b>s</b><br>une grande maison bleue → <b>des</b> grande<b>s</b> maison<b>s</b> bleue<b>s</b></p>
+ <p>un petit chat noir → <b>des</b> petit<b>s</b> chat<b>s</b> noir<b>s</b> (on peut aussi écrire : <b>de</b> petits chats noirs)<br>une grande maison bleue → <b>des</b> grande<b>s</b> maison<b>s</b> bleue<b>s</b></p>
  <p><b>Le féminin</b> se fait souvent avec un <b>-e</b> : un ami → une ami<b>e</b>, petit → petit<b>e</b>. Quelques mots changent plus : blanc → blan<b>che</b>, beau → <b>belle</b>, gentil → gentil<b>le</b>, lion → lio<b>nne</b>.</p>
  <p><b>Les pluriels spéciaux :</b> un oiseau → des oiseau<b>x</b>, un jeu → des jeu<b>x</b>, un cheval → des chev<b>aux</b>, un journal → des journ<b>aux</b>, un genou → des genou<b>x</b>. Un mot qui finit déjà par -s ou -x ne change pas : gris → gris.</p>
  <p class="tip"><b>Méthode :</b> je trouve le nom, je regarde s’il est au singulier ou au pluriel, au masculin ou au féminin, puis j’accorde chaque mot.</p>`,
  gen:(lvl)=>{
   if(lvl===1){const g=gnPlural(R.pick(NOM),[R.pick(ADJ.filter(a=>a[4]))]);return {t:'in',q:`Écris au pluriel :\n${g.sg}`,a:g.acc,sol:g.acc[0],h:'Au pluriel, « un » ou « une » devient « des », et on ajoute -s au nom et à l’adjectif.',x:`${g.sg} → ${g.acc[0]}`,key:'gn1'}}
   if(lvl===2){const g=gnPlural(R.pick(NOM),[R.pick(ADJ.filter(a=>a[4])),R.pick(ADJ.filter(a=>!a[4]))]);return {t:'in',q:`Écris au pluriel :\n${g.sg}`,a:g.acc,sol:g.acc[0],h:'Chaque mot du groupe nominal prend la marque du pluriel : le déterminant, le nom et les deux adjectifs.',x:`${g.sg} → ${g.acc[0]}`,key:'gn2'}}
-  if(lvl===3){const g=gnPlural(R.pick(NOMI),[R.pick([...ADJI,...ADJ])]);return {t:'in',q:`Écris au pluriel (attention, piège !) :\n${g.sg}`,a:g.acc,sol:g.acc[0],h:'Les noms en -eau, -eu prennent un x ; les noms en -al font -aux ; gris et doux ne changent pas.',x:`${g.sg} → ${g.acc[0]}`,key:'gn3'}}
-  if(R.chance(.5)){const [m,f]=R.pick(FEM);const a=R.pick(ADJI.filter(x=>x[4]));const sg=`un ${a[0]} ${m}`;const acc=[`des ${a[3]} ${f}s`,`de ${a[3]} ${f}s`];
+  if(lvl===3){const nm=R.pick(NOMI),g=gnPlural(nm,[R.pick([...ADJI,...ADJ].filter(a=>a[0]!=='gentil'||/^(cheval|oiseau)$/.test(nm[0])))]);return {t:'in',q:`Écris au pluriel (attention, piège !) :\n${g.sg}`,a:g.acc,sol:g.acc[0],h:'Les noms en -eau, -eu prennent un x ; les noms en -al font -aux ; gris et doux ne changent pas.',x:`${g.sg} → ${g.acc[0]}`,key:'gn3'}}
+  if(R.chance(.5)){const [m,f]=R.pick(FEM);const a=R.pick(ADJI.filter(x=>x[4]));const sg=`un ${devant(a[0],m)} ${m}`;const acc=[`des ${a[3]} ${f}s`,`de ${a[3]} ${f}s`];
     return {t:'in',q:`Écris au féminin pluriel :\n${sg}`,a:acc,sol:acc[0],h:'Fais en deux étapes : d’abord le féminin (une …), puis le pluriel (des …).',x:`${sg} → une ${a[1]} ${f} → ${acc[0]}`,key:'gn4f'}}
-  const n=R.pick([...NOM,...NOMI]);const a=R.pick([...ADJ,...ADJI].filter(x=>!x[4]));const ix=n[1]==='m'?0:1;
+  const n=R.pick([...NOM.filter(x=>!/^(garçon|fille)$/.test(x[0])),...NOMI]);const a=R.pick([...ADJ,...ADJI].filter(x=>!x[4]));const ix=n[1]==='m'?0:1;
   const good=`les ${n[2]} ${a[ix+2]}`;const w=[`les ${n[2]} ${a[ix]}`,`les ${n[0]} ${a[ix+2]}`,`les ${n[2]} ${a[n[1]==='m'?3:2]}`].filter(x=>x!==good);
   return {t:'qcm',q:`Quel groupe nominal est bien accordé ?`,ch:[good,...new Set(w)],sol:good,h:'Le nom est-il masculin ou féminin ? L’adjectif doit avoir le même genre et le même nombre.',x:`${good} : nom ${n[1]==='m'?'masculin':'féminin'} pluriel, l’adjectif s’accorde.`,key:'gn4'};
  }});
 
 /* ---------- sujet et verbe ---------- */
 const SV=[['Le chat dort sur le lit.','dort','Le chat',['le lit','Le chat dort'],1],['Les oiseaux chantent le matin.','chantent','Les oiseaux',['le matin','Les'],1],['Ma petite sœur dessine une maison.','dessine','Ma petite sœur',['une maison','petite'],1],['Nous mangeons à la cantine.','mangeons','Nous',['la cantine','à la cantine'],1],['Elle regarde les étoiles.','regarde','Elle',['les étoiles','étoiles'],1],['Demain, Tom ira au stade.','ira','Tom',['Demain','au stade'],2],['Chaque matin, le boulanger fait du pain.','fait','le boulanger',['Chaque matin','du pain'],2],['Le frère de Léa joue au foot.','joue','Le frère de Léa',['Léa','au foot'],3],['Les enfants de la classe préparent un spectacle.','préparent','Les enfants de la classe',['la classe','un spectacle'],3],['Dans la forêt vivent des loups.','vivent','des loups',['la forêt','Dans la forêt'],3],['Sur la branche, un écureuil grignote une noisette.','grignote','un écureuil',['la branche','une noisette'],3],['Mon voisin et son chien marchent dans la rue.','marchent','Mon voisin et son chien',['son chien','la rue'],3],['Les fleurs du jardin poussent vite.','poussent','Les fleurs du jardin',['du jardin','le jardin'],3]];
+const SG={mangeons:'mange',chantent:'chante',préparent:'prépare',vivent:'vit',marchent:'marche',poussent:'pousse'}; /* « qui est-ce qui » + singulier */
 const ACC=[['Les chiens du voisin ___ la nuit.','aboient','aboie','Le sujet est « les chiens » (pluriel), pas « le voisin ».'],['Le chat des voisins ___ au soleil.','dort','dorment','Le sujet est « le chat » (singulier).'],['Léa et Tom ___ aux billes.','jouent','joue','Deux sujets réunis par « et » = pluriel.'],['Les feuilles de l’arbre ___ en automne.','tombent','tombe','Le sujet est « les feuilles » (pluriel).'],['La maîtresse des enfants ___ doucement.','parle','parlent','Le sujet est « la maîtresse » (singulier).'],['Chaque soir, mes parents ___ une histoire.','lisent','lit','Le sujet est « mes parents » (pluriel).'],['Dans le pré ___ trois chevaux.','galopent','galope','Le sujet est placé après le verbe : « trois chevaux » (pluriel).']];
 theme({id:'FR-SUJV',mat:'FR',dom:'Grammaire',titre:'Le sujet et le verbe',comps:['FR.GRAM.SUJET_VERBE','FR.GRAM.PHRASE'],
  cours:`<p>Dans une phrase, le <b>verbe</b> indique une action ou un état. C’est le mot qui change quand on change le temps : il <b>joue</b>, il <b>jouait</b>, il <b>jouera</b>.</p>
@@ -208,10 +212,10 @@ theme({id:'FR-SUJV',mat:'FR',dom:'Grammaire',titre:'Le sujet et le verbe',comps:
  <p><b>L’accord :</b> le verbe s’accorde avec son sujet. Sujet au pluriel → verbe au pluriel : les oiseaux chant<b>ent</b>.</p>
  <p class="tip"><b>Piège :</b> <i>Les chiens du voisin aboient</i> : le sujet est « les chiens », pas « le voisin ». Cherche toujours avec « Qui est-ce qui … ? ».</p>`,
  gen:(lvl)=>{
-  if(lvl===4&&R.chance(.6)){const [s,g,w,x]=R.pick(ACC);return {t:'qcm',q:`Complète avec le bon verbe :\n${s}`,ch:[g,w],keep:1,sol:s.replace('___',g),h:'Pose la question « Qui est-ce qui … ? » pour trouver le vrai sujet.',x,key:'acc'}}
+  if(lvl===4&&R.chance(.6)){const [s,g,w,x]=R.pick(ACC);return {t:'qcm',q:`Complète avec le bon verbe :\n${s}`,ch:[g,w],sol:s.replace('___',g),h:'Pose la question « Qui est-ce qui … ? » pour trouver le vrai sujet.',x,key:'acc'}}
   const pool=SV.filter(x=>lvl===1?x[4]===1:lvl===2?x[4]<=2:x[4]>=2);const [ph,v,s,d]=R.pick(pool);
   if(lvl===1||(lvl===2&&R.chance(.4))){const w=ph.split(' ');return {t:'mot',q:'Touche le verbe de la phrase.',w,a:[w.findIndex(t=>t.replace(/[.,]/g,'')===v)],sol:v,h:'Le verbe change si on dit la phrase hier ou demain.',x:`Le verbe est « ${v} ».`,key:'sv-v'}}
-  return {t:'qcm',q:`Quel est le sujet du verbe « ${v} » ?\n${ph}`,ch:[s,...d],sol:s,h:`Pose la question : « Qui est-ce qui ${v} ? »`,x:`Qui est-ce qui ${v} ? ${s}. C’est le sujet.`,key:'sv-s'};
+  return {t:'qcm',q:`Quel est le sujet du verbe « ${v} » ?\n${ph}`,ch:[s,...d],sol:s,h:`Pose la question : « Qui est-ce qui ${SG[v]||v} ? »`,x:`Qui est-ce qui ${SG[v]||v} ? ${s}. C’est le sujet.`,key:'sv-s'};
  }});
 
 /* ---------- classes de mots ---------- */
@@ -244,15 +248,16 @@ const TYPD={déclarative:'Elle donne une information et finit par un point.',int
 theme({id:'FR-PHRASES',mat:'FR',dom:'Grammaire',titre:'Les types et formes de phrases',comps:['FR.GRAM.TYPES','FR.GRAM.FORMES','FR.GRAM.PONCT'],
  cours:`<p>Une phrase commence par une <b>majuscule</b> et se termine par un <b>point</b> (. ? !).</p>
  <table class="conj"><tr><td><b>Déclarative</b></td><td>donne une information : <i>Le soleil brille.</i></td></tr><tr><td><b>Interrogative</b></td><td>pose une question : <i>Où habites-tu ?</i></td></tr>
- <tr><td><b>Impérative</b></td><td>donne un ordre, un conseil : <i>Range ta chambre.</i></td></tr><tr><td><b>Exclamative</b></td><td>exprime une émotion : <i>Comme il fait chaud !</i></td></tr></table>
+ <tr><td><b>Impérative</b></td><td>donne un ordre, un conseil : <i>Range ta chambre.</i></td></tr></table>
+ <p><b>La forme exclamative</b> exprime une émotion et finit par un point d’exclamation : <i>Comme il fait chaud !</i></p>
  <p><b>La forme négative</b> : on encadre le verbe avec <b>ne … pas</b> (ou ne … jamais, ne … plus, ne … rien).<br><i>Tom joue.</i> → <i>Tom <b>ne</b> joue <b>pas</b>.</i> · Devant une voyelle, ne devient <b>n’</b> : <i>Léa <b>n’</b>aime <b>pas</b>…</i></p>
  <p><b>Les guillemets</b> « … » encadrent les paroles d’un personnage : <i>Léa dit : « J’ai faim. »</i></p>`,
  gen:(lvl)=>{
   if(lvl===1){const [p,t]=R.pick(TYP);return {t:'qcm',q:`Quel est le type de cette phrase ?\n${p}`,ch:['déclarative','interrogative','impérative'],ok:t,keep:1,sol:t,h:'Regarde le point à la fin et demande-toi : est-ce une information, une question ou un ordre ?',x:`Phrase ${t} : ${TYPD[t]}`,key:'typ'}}
-  if(lvl===2){if(R.chance(.5)){const [p,t]=R.pick([...TYP,...EXC]);return {t:'qcm',q:`Quel est le type de cette phrase ?\n${p}`,ch:['déclarative','interrogative','impérative','exclamative'],ok:t,keep:1,sol:t,h:'Regarde la ponctuation et le sens.',x:`Phrase ${t} : ${TYPD[t]}`,key:'typ2'}}
+  if(lvl===2){if(R.chance(.5)){const [p,t]=R.pick([...TYP.filter(z=>!z[0].endsWith('!')),...EXC,...EXC]);const ex=t==='exclamative';return R.chance(.4)&&!ex?{t:'qcm',q:`Quel est le type de cette phrase ?\n${p}`,ch:['déclarative','interrogative','impérative'],ok:t,keep:1,sol:t,h:'Regarde la ponctuation et le sens.',x:`Phrase ${t} : ${TYPD[t]}`,key:'typ2'}:{t:'qcm',q:`Cette phrase est-elle à la forme exclamative ?\n${p}`,ch:['oui','non'],ok:ex?'oui':'non',keep:1,sol:ex?'oui':'non',h:'Exprime-t-elle une émotion forte ? Regarde aussi le point final.',x:ex?TYPD.exclamative:`Non : c’est une phrase ${t}, sans émotion particulière.`,key:'typ2x'}}
     const [a,n]=R.pick(NEG1);const neg=R.chance(.5);return {t:'qcm',q:`Cette phrase est-elle à la forme affirmative ou négative ?\n${neg?n:a}`,ch:['affirmative','négative'],ok:neg?'négative':'affirmative',keep:1,sol:neg?'négative':'affirmative',h:'Cherche « ne … pas » autour du verbe.',x:neg?'Il y a « ne … pas » : forme négative.':'Pas de « ne … pas » : forme affirmative.',key:'forme'}}
   if(lvl===3){const [a,n]=R.pick(NEG1);return {t:'in',q:`Écris cette phrase à la forme négative :\n${a}`,a:[n],sol:n,h:'Encadre le verbe avec « ne … pas ». Devant une voyelle, ne devient n’.',x:`${a} → ${n}`,key:'neg1'}}
-  if(R.chance(.5)){const [a,n,m]=R.pick(NEG2);return {t:'in',q:`Écris le contraire de cette phrase avec « ne … ${m} » :\n${a}`,a:[n],sol:n,h:`Toujours → ne … jamais ; encore → ne … plus ; quelque chose → ne … rien.`,x:`${a} → ${n}`,key:'neg2'}}
+  if(R.chance(.5)){const [a,n,m]=R.pick(NEG2);return {t:'in',q:`Écris le contraire de cette phrase avec « ne … ${m} » :\n${a}`,a:[n],sol:n,h:`Toujours, souvent → ne … jamais ; encore → ne … plus ; quelque chose → ne … rien.`,x:`${a} → ${n}`,key:'neg2'}}
   const [a,i]=R.pick(INT);return {t:'in',q:`Transforme en phrase interrogative avec « Est-ce que » :\n${a}`,a:[i],sol:i,h:'Commence par « Est-ce que » (ou « Est-ce qu’ » devant une voyelle) et termine par un point d’interrogation.',x:`${a} → ${i}`,key:'int'};
  }});
 
@@ -264,9 +269,9 @@ theme({id:'FR-INF',mat:'FR',dom:'Grammaire',titre:'L’infinitif, le radical et 
  <p><i>nous <b>chant</b>|<span style="color:var(--red)">ons</span></i> : radical <b>chant-</b>, terminaison <b>-ons</b>.</p>
  <p class="tip"><b>Attention :</b> certains verbes changent de radical : aller → je <b>v</b>ais, nous <b>all</b>ons, j’<b>ir</b>ai.</p>`,
  gen:(lvl)=>{
-  if(lvl===4){const v=R.pick(g1);const t=R.pick(['pres','fut','imp']);const s=R.pick(SUBP);const f=forms(v,t,s)[0];const rad=v.slice(0,-2);const term=f.slice(rad.length);
-    if(R.chance(.5))return {t:'in',q:`Quelle est la terminaison de « ${s.t} ${f} » ?`,a:[term,'-'+term],sol:term,h:`Le radical de ${v} est « ${rad} ». La terminaison est ce qui vient après.`,x:`${s.t} ${rad}|${term} : terminaison « ${term} ».`,key:'term'};
-    return {t:'in',q:`Quel est le radical de « ${s.t} ${f} » ?`,a:[rad,rad+'-'],sol:rad,h:`Enlève la terminaison. Le radical d’un verbe en -er, c’est l’infinitif sans -er.`,x:`${s.t} ${rad}|${term} : radical « ${rad} ».`,key:'rad'}}
+  if(lvl===4){const v=R.pick(g1);const t=R.pick(['pres','imp']);const s=R.pick(SUBP);const f=forms(v,t,s)[0];const rad=v.slice(0,-2);const term=f.slice(rad.length);
+    if(R.chance(.5))return {t:'in',q:`Quelle est la terminaison de « ${subj(s,f)}${f} » ?`,a:[term,'-'+term],sol:term,h:`Le radical de ${v} est « ${rad} ». La terminaison est ce qui vient après.`,x:`${subj(s,f)}${rad}|${term} : terminaison « ${term} ».`,key:'term'};
+    return {t:'in',q:`Quel est le radical de « ${subj(s,f)}${f} » ?`,a:[rad,rad+'-'],sol:rad,h:`Enlève la terminaison. Le radical d’un verbe en -er, c’est l’infinitif sans -er.`,x:`${subj(s,f)}${rad}|${term} : radical « ${rad} ».`,key:'rad'}}
   const v=lvl===1?R.pick(g1):R.pick(lvl===2?IRR:[...IRR,'etre','avoir',...g1]);const t=lvl<=2?'pres':R.pick(['fut','imp','pc']);const s=R.pick(SUBP);const f=forms(v,t,s)[0];
   return {t:'in',q:`Quel est l’infinitif du verbe ?\n${subj(s,f)}${f}`.replace('’ ','’'),a:[V[v].inf],sol:V[v].inf,h:'Dis « il faut … » devant le verbe.',x:`${subj(s,f)}${f} → il faut ${V[v].inf}.`.replace('’ ','’'),key:'inf-'+v};
  }});
@@ -283,7 +288,7 @@ theme({id:'FR-VOC',mat:'FR',dom:'Vocabulaire',titre:'Le vocabulaire : sens et fa
  <p><b>Mot générique</b> : un mot qui regroupe d’autres mots : <i>fruits</i> regroupe pomme, cerise, banane.</p>
  <p><b>Sens propre et sens figuré</b> : « une pierre » (sens propre, le caillou) ; « un cœur de pierre » (sens figuré : quelqu’un de dur, sans pitié).</p>
  <p><b>Registres</b> : familier (bagnole), courant (voiture), soutenu (automobile). On parle différemment à un copain et à la directrice.</p>`,
- gen:(lvl)=>{const [q,ch]=R.pick(VOC[lvl]);return {t:'qcm',q,ch,keep:ch.length<=2?1:0,sol:ch[0],h:'Relis la partie du cours qui correspond : synonymes, familles, préfixes ou sens figuré.',x:`Réponse : ${ch[0]}.`,key:'voc'+lvl+'-'+q.slice(0,20)}}});
+ gen:(lvl)=>{const [q,ch]=R.pick(VOC[lvl]);return {t:'qcm',q,ch:ch.includes('propre')?['propre','figuré']:ch,ok:ch[0],keep:ch.length<=2?1:0,sol:ch[0],h:'Relis la partie du cours qui correspond : synonymes, familles, préfixes ou sens figuré.',x:`Réponse : ${ch[0]}.`,key:'voc'+lvl+'-'+q.slice(0,20)}}});
 
 /* ---------- ordre alphabétique ---------- */
 const MOTS=['arbre','balle','bateau','biscuit','bonbon','bus','cabane','cadeau','café','camion','canard','carotte','dauphin','école','fusée','girafe','hibou','igloo','jardin','kiwi','lampe','lapin','lion','loup','lune','maison','montagne','nuage','orange','pomme','poule','prince','quille','renard','robot','sapin','soleil','tigre','tortue','usine','vélo','violon','wagon','yaourt','zèbre'];
@@ -329,13 +334,15 @@ theme({id:'FR-LECT',mat:'FR',dom:'Lecture',titre:'Lire et comprendre un texte',c
 
 /* ---------- dictée de mots ---------- */
 const DIC={1:['avec','dans','pour','mais','sur','sous','chez','puis','ici','très'],2:['toujours','beaucoup','maintenant','aujourd’hui','pendant','depuis','ensuite','souvent','encore','jamais','longtemps','quelquefois','bientôt','dehors','parce que','peut-être','combien','comment','pourquoi','déjà'],3:['fenêtre','forêt','tête','élève','rivière','château','hôpital','île','bâton','chèvre','fête','frère'],4:['Les petites filles jouent.','Mes amis sont contents.','Le chien noir aboie.','Nous chantons toujours.','Les oiseaux bleus volent.','Tu manges beaucoup.','Ils sont partis hier.','Elle a une jolie robe.']};
+/* mots qui se prononcent comme un autre : une phrase d’exemple lève le doute */
+const EX={mais:'Il pleut, mais je sors.',sur:'Le livre est sur la table.',sous:'Le chat est sous le lit.',dans:'Il est dans sa chambre.',puis:'Je mange, puis je joue.','très':'Il est très grand.','fête':'C’est la fête de l’école.','île':'Le bateau arrive sur une île.',chez:'Je vais chez Mamie.',pour:'C’est pour toi.','forêt':'On marche dans la forêt.'};
 theme({id:'FR-DICT',mat:'FR',dom:'Orthographe',titre:'Dictée de mots',comps:['FR.LEX.MOTS_DICTEE','FR.ECR.DICTEE','FR.LEX.ANALOGIE'],
  cours:`<p>Certains mots reviennent très souvent. Il faut savoir les écrire <b>sans réfléchir</b>.</p>
  <p><b>Mots invariables</b> (ils ne changent jamais) : toujours, beaucoup, maintenant, aujourd’hui, pendant, depuis, ensuite, souvent, encore, jamais, longtemps, bientôt, dehors, parce que, peut-être, déjà…</p>
  <p><b>Les accents</b> changent le son : <b>é</b> (été), <b>è</b> (père), <b>ê</b> (fête, forêt, tête). Le <b>î</b> de île, le <b>â</b> de château.</p>
  <p class="tip"><b>Méthode pour apprendre un mot :</b> je le regarde, je l’épelle les yeux fermés, je l’écris sans modèle, puis je vérifie.</p>
  <p><b>Dans une phrase</b>, je pense aux accords : les petite<b>s</b> fille<b>s</b> joue<b>nt</b>.</p>`,
- gen:(lvl)=>{const w=R.pick(DIC[lvl]);return {t:'dict',say:w.replace(/\.$/,''),q:lvl===4?'Écoute la phrase et écris-la.':'Écoute le mot et écris-le.',a:[w],sol:w,h:lvl===4?'Pense aux accords du pluriel : -s pour les noms et adjectifs, -nt pour les verbes.':'Écoute bien chaque son. Pense aux accents.',x:`On écrit : ${w}`,key:'dict-'+w}}});
+ gen:(lvl)=>{const w=R.pick(DIC[lvl]);const ex=EX[w];return {t:'dict',say:ex?`${w}… ${ex}… ${w}`:w.replace(/\.$/,''),q:lvl===4?'Écoute la phrase et écris-la.':ex?'Écoute le mot, puis la phrase d’exemple. Écris seulement le mot.':'Écoute le mot et écris-le.',a:w==='île'?[w,'ile']:[w],sol:w,h:lvl===4?'Pense aux accords du pluriel : -s pour les noms et adjectifs, -nt pour les verbes.':'Écoute bien chaque son. Pense aux accents.',x:`On écrit : ${w}`,key:'dict-'+w}}});
 
 /* ---------- missions (écrit et oral, validées par un adulte) ---------- */
 theme({id:'FR-ECR',mat:'FR',dom:'Écriture',titre:'Écrire des textes',mission:1,comps:['FR.ECR.CURSIVE','FR.ECR.COPIE','FR.ECR.DESTINATAIRE','FR.ECR.REINVEST','FR.ECR.TEXTE','FR.ECR.RELIRE'],

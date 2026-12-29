@@ -91,7 +91,8 @@ const scoreOf=r=>r.ok?(r.essais===1&&!r.indice?1:.5):0;
    deux derniers niveaux. Les réponses d’avant gardent l’ancienne règle : aucun niveau déjà gagné n’est perdu. */
 const REGLE={1:[5,6,1,3],2:[6,7,1,4],3:[7,8,2,5],4:[8,9,2,6]}; /* points, sur n réponses, jours différents, défis d’affilée */
 const regleDate=()=>{const d=S.d.club.find(x=>x.id==='regle-niveaux-2');return d?d.date:null};
-function poserRegle(){if(!ready()||S.regleOk)return;S.regleOk=true;if(!regleDate())put('club',{id:'regle-niveaux-2',date:new Date().toISOString()}).catch(()=>{S.regleOk=false})}
+function poserRegle(){if(!ready()||S.regleOk||S.err)return; /* après une erreur de lecture, le document peut exister sans être vu */
+  S.regleOk=true;if(!regleDate())put('club',{id:'regle-niveaux-2',date:new Date().toISOString()}).catch(()=>{S.regleOk=false})}
 let M=null,Mv=-1;
 function model(){
   if(M&&Mv===S.v)return M;
@@ -105,14 +106,16 @@ function model(){
     if(r.cadre==='revision')continue;
     const sc=scoreOf(r),neuve=rd&&r.date>rd,top=neuve?maxL(r.theme):4;
     const [pts,n,js,df]=neuve&&REGLE[s.lvl]||[4,5,1,3];
-    if(r.niveau>=4&&s.lvl>=4)s.l4.push(r);
+    if(neuve&&!s.neuf){s.neuf=true;s.win=[];s.stretch=[]} /* la nouvelle règle repart de réponses nouvelles */
+    if(neuve&&r.cadre==='eval'&&r.niveau>s.lvl+1)continue; /* évaluations : comme avant */
+    if(s.lvl>=4&&r.niveau>=4&&(r.niveau===s.lvl||r.niveau>s.lvl&&r.ok))s.l4.push(r);
     if(r.niveau===s.lvl){
       s.win.push({sc,j:r.jour});if(!neuve)s.stretch=[];
       const w=s.win.slice(-n),w4=s.win.slice(-4),som=a=>a.reduce((x,y)=>x+y.sc,0);
       if(s.lvl<top&&w.length>=(neuve?pts:n)&&som(w)>=pts&&nj(w)>=js)monte(s,r);
       else if(s.lvl>1&&w4.length>=4&&som(w4)<=1){s.lvl--;s.win=[];s.stretch=[]}
     }else if(neuve?r.niveau>s.lvl:r.niveau===s.lvl+1){
-      if(sc===1){s.stretch.push({j:r.jour});if(s.lvl<top&&s.stretch.length>=df&&nj(s.stretch)>=js)monte(s,r)}else if(r.niveau===s.lvl+1)s.stretch=[];
+      if(sc===1){s.stretch.push({j:r.jour});if(s.lvl<top&&s.stretch.length>=df&&nj(s.stretch)>=js)monte(s,r)}else s.stretch=[];
     }
   }
   for(const id in th){const s=th[id];const l5=s.l4.slice(-5);
@@ -205,7 +208,7 @@ async function speak(text,lang){
 const norm=s=>String(s??'').normalize('NFC').toLowerCase().replace(/[’‘`´]/g,"'").replace(/\s*'\s*/g,"'").replace(/[«»"]/g,'').replace(/\s+/g,' ').trim().replace(/[\s.!?;,]+$/,'').trim();
 const deacc=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'');
 const parseNum=s=>{let t=String(s).trim().replace(/ | /g,' ');t=t.replace(/(\d)[ .](?=\d{3}(\D|$))/g,'$1').replace(/\s+/g,'').replace(',','.');return /^-?\d+(\.\d+)?$/.test(t)?parseFloat(t):NaN};
-const parseMoney=s=>{let t=String(s).toLowerCase().replace(/euros?|eur/g,'€').replace(/centimes?|cts?|c\b/g,'').replace(/\s+/g,'');
+const parseMoney=s=>{const ct=String(s).toLowerCase().replace(/\s+/g,'').match(/^(\d+)(c|cts?|centimes?)$/);if(ct)return +ct[1]/100;let t=String(s).toLowerCase().replace(/euros?|eur/g,'€').replace(/centimes?|cts?|c\b/g,'').replace(/\s+/g,'');
   let m=t.match(/^(\d+)€(\d{1,2})$/);if(m)return +m[1]+(m[2].length===1?+m[2]*10:+m[2])/100;
   return parseNum(t.replace('€',''))};
 function check(q,rep){
@@ -221,9 +224,11 @@ function check(q,rep){
   if(q.time){const m=norm(s).replace(/heures?/,'h').match(/^(\d{1,2})\s*(?:h|:)\s*(\d{1,2})?(?:\s*min)?$/);
     if(!m)return {ok:false,msg:'Écris l’heure comme ceci : 3 h 30.'};
     const h=+m[1],mi=+(m[2]||0);const ok=mi===q.time[1]&&(h===q.time[0]||(q.mod12&&h%12===q.time[0]%12));return {ok}}
+  if(q.frac&&/^\d+$/.test(s))return {ok:+s*q.frac[1]===q.frac[0]}; /* 3/3 = 1 */
   if(q.frac){const m=s.match(/^\s*(\d+)\s*\/\s*(\d+)\s*$/);if(!m)return {ok:false,msg:'Écris la fraction comme ceci : 3/4.'};/* 3/4 vaut autant que 6/8 */return {ok:+m[2]>0&&+m[1]*q.frac[1]===+m[2]*q.frac[0]}}
+  if(q.alt&&q.alt.map(norm).includes(norm(s)))return {ok:true};
   if(q.money){const v=parseMoney(s);if(isNaN(v))return {ok:false,msg:'Écris un prix comme ceci : 4,50 €.'};return {ok:Math.abs(v-q.n)<.001}}
-  if(q.num||(q.n!=null&&!q.a)){const v=parseNum(s.replace(/[a-zéèûô²³ ]+$/i,''));if(isNaN(v))return {ok:false,msg:'Écris un nombre.'};return {ok:Math.abs(v-q.n)<1e-9}}
+  if(q.num||(q.n!=null&&!q.a)){const v=parseNum(s.replace(/[\p{L}²³€\s]+$/u,''));if(isNaN(v))return {ok:false,msg:'Écris un nombre.'};return {ok:Math.abs(v-q.n)<1e-9}}
   const acc=(q.a||[]).map(norm);const r=norm(s);
   if(acc.includes(r))return {ok:true};
   if(acc.some(a=>deacc(a)===deacc(r)))return {ok:false,msg:'Presque ! Attention aux accents.'};
@@ -240,9 +245,15 @@ const SING=/(?<!\d)(?<!\d[ \u00a0\u202f])([01])([ \u00a0\u202f])(centaine|dizain
 const sing=v=>typeof v==='string'?v.replace(SING,'$1$2$3'):v;
 function fixQ(q){for(const k of ['q','sol','x','h','texte'])if(typeof q[k]==='string')q[k]=sing(q[k]);if(Array.isArray(q.ch)){const o=q.ok;q.ch=q.ch.map(sing);if(typeof o==='string')q.ok=sing(o)}if(Array.isArray(q.items))q.items=q.items.map(sing);return q}
 const sigOf=q=>[q.q,q.texte,q.svg,q.pre,q.html,q.sol].map(x=>x||'').join('¦');
-function genQ(t,lvl,avoid){
-  for(let i=0;i<8;i++){let q=null;try{q=t.gen(lvl)}catch(e){console.warn(t.id,e)}if(!q)return null;q=fixQ(q);const sig=sigOf(q);if(!avoid.has(sig)||i===7){avoid.add(sig);return q}}
+/* une question jamais vue dans la série ; null si la réserve du niveau est épuisée (force : on accepte alors un doublon) */
+function genQ(t,lvl,avoid,force){
+  for(let i=0;i<40;i++){let q=null;try{q=t.gen(lvl)}catch(e){console.warn(t.id,e)}if(!q)return null;q=fixQ(q);const sig=sigOf(q);if(!avoid.has(sig)||force){avoid.add(sig);return q}}
+  return null;
 }
+/* même chose, quand la réserve est vide : niveaux plus bas, puis niveau au-dessus */
+function genQL(t,lvl,avoid){for(let L=lvl;L>=1;L--){const q=genQ(t,L,avoid);if(q)return {q,L}}
+  if(lvl<maxL(t.id)){const q=genQ(t,lvl+1,avoid);if(q)return {q,L:lvl+1}}
+  const q=genQ(t,lvl,avoid,true);return q&&{q,L:lvl}}
 function buildSeries(opt){
   const m=model();const avoid=new Set();const items=[];
   let pool;
@@ -255,11 +266,11 @@ function buildSeries(opt){
   const inPool=new Set(pool.map(t=>t.id));
   /* révisions dues */
   const due=opt.eval?[]:m.due.filter(d=>inPool.has(d.theme)&&TH[d.theme]).slice(0,opt.revOnly?SERIE:3);
-  for(const d of due)items.push({theme:d.theme,niveau:d.niveau,q:d.q,cadre:'revision',qkey:d.k});
+  for(const d of due){avoid.add(sigOf(d.q));items.push({theme:d.theme,niveau:d.niveau,q:d.q,cadre:'revision',qkey:d.k})}
   if(opt.revOnly)return items;
   if(opt.pdj)return pdjItems(opt);
   if(opt.eval){const ts=(opt.themes||[]).map(id=>TH[id]).filter(t=>t&&hasEx(t));if(!ts.length)return [];const out=[];const N=opt.n||15;
-    for(let k=0;out.length<N&&k<N*3;k++){const t=ts[k%ts.length];const L=k%3===0?3:4;const q=genQ(t,L,avoid);if(q)out.push({theme:t.id,niveau:L,q,cadre:'eval',qkey:t.id+':'+(q.key||'')})}
+    for(let k=0;out.length<N&&k<N*3;k++){const t=ts[k%ts.length];const L=k%3===0?3:4;const q=genQ(t,L,avoid)||genQ(t,L,avoid,true);if(q)out.push({theme:t.id,niveau:L,q,cadre:'eval',qkey:t.id+':'+(q.key||'')})}
     return R.shuf(out)}
   const E=pool.filter(t=>ecoleOf(t.id)==='en_cours'),V=pool.filter(t=>ecoleOf(t.id)==='vu');
   const started=pool.filter(t=>m.th[t.id]&&ecoleOf(t.id)!=='en_cours');
@@ -281,8 +292,8 @@ function buildSeries(opt){
     const {t,cadre}=mixPick();const block=opt.theme?SERIE:R.int(2,3);
     for(let i=0;i<block&&items.length<SERIE;i++){
       let tt=t,cd=cadre;
-      if(!opt.theme&&!t.cm1&&lvlOf(t.id)===4&&Math.random()<.35){const pv=pasVu();const c=cm1Of(t).filter(x=>!pv[x.id]&&inPool.has(x.id));if(c.length){tt=R.pick(c);cd='avance'}}
-      const L=lvlOf(tt.id);const q=genQ(tt,L,avoid);if(!q)break;
+      if(!opt.theme&&!t.cm1&&lvlOf(t.id)>=4&&Math.random()<.35){const pv=pasVu();const c=cm1Of(t).filter(x=>!pv[x.id]&&inPool.has(x.id));if(c.length){tt=R.pick(c);cd='avance'}}
+      const g=genQL(tt,lvlOf(tt.id),avoid);if(!g)break;const {q,L}=g;
       items.push({theme:tt.id,niveau:L,q,cadre:cd,qkey:tt.id+':'+(q.key||'')});
     }
   }
@@ -455,7 +466,7 @@ function freshen(it,r){
   if(it.cadre==='revision'||it.cadre==='pdj'||it.cadre==='eval')return;
   const t=TH[it.theme];const L=lvlOf(it.theme);const lv=it.defi?Math.min(maxL(it.theme),L+(it.saut||1)):L;
   if(lv===it.niveau)return;
-  const q=genQ(t,lv,r.avoid);if(q)Object.assign(it,{niveau:lv,q,qkey:t.id+':'+(q.key||'')});
+  const q=genQ(t,lv,r.avoid)||genQ(t,lv,r.avoid,true);if(q)Object.assign(it,{niveau:lv,q,qkey:t.id+':'+(q.key||'')});
 }
 function newQ(){const r=S.run;r.sts=r.sts||[];if(r.sts[r.i]){r.st=r.sts[r.i];r.curMat=TH[r.items[r.i].theme].mat;return}const it=r.items[r.i];if(r.i>0)freshen(it,r);r.curMat=TH[it.theme].mat;r.st=r.sts[r.i]={essais:0,indice:false,done:false,ok:null,picked:[],fb:null,showHint:false,sel:null,ordShuf:it.q.t==='ord'?shufNot(it.q.items):null,chShuf:it.q.t==='qcm'?(it.q.keep?it.q.ch.slice():R.shuf(it.q.ch)):null}}
 /* prochaine question sans réponse après la question en cours (en revenant au début si besoin) */
@@ -488,7 +499,8 @@ function runView(){
     ${st.done?'':`<div class="row" style="margin-top:14px"><button class="btn p big" data-a="valider" ${st.picked.length===q.items.length?'':'disabled'}>Valider</button><button class="btn" data-a="ordReset">Recommencer</button></div>`}`}
   else{
     const im=(q.num||q.money||(q.n!=null&&!q.a))?'decimal':'text';
-    body+=`<form id="fAns" autocomplete="off"><input id="ans" class="answer" inputmode="${im}" autocapitalize="off" spellcheck="false" aria-label="Ta réponse" ${lock} value="${esc(st.val||'')}"><div class="row" style="margin-top:14px">${st.done?'':'<button class="btn p big">Valider</button>'}</div></form>`}
+    const lg=q.long||q.t==='dict'&&/ .* /.test(q.sol);const at=`id="ans" class="answer" autocapitalize="off" spellcheck="false" aria-label="Ta réponse" ${lock}`;
+    body+=`<form id="fAns" autocomplete="off">${lg?`<textarea ${at} rows="3">${esc(st.val||'')}</textarea>`:`<input ${at} inputmode="${im}" value="${esc(st.val||'')}">`}<div class="row" style="margin-top:14px">${st.done?'':'<button class="btn p big">Valider</button>'}</div></form>`}
   const pvOk=!st.done&&it.cadre!=='pdj'&&!r.opt.pdj&&!r.opt.eval;
   if(pvOk&&st.pv)body+=`<div class="pvbox"><h3>Pas de souci !</h3><p>Si tu ne l’as pas encore appris en classe, c’est normal de ne pas savoir. Voici un petit point pour comprendre, si tu veux :</p><div class="coursbox mini">${miniCours(t)}</div><div class="row" style="margin-top:12px"><button class="btn p" data-a="pvTry">J’essaie quand même</button><button class="btn" data-a="pvSkip">Je passe : je ne l’ai pas encore vu</button><button class="btn ghost" data-a="cours" data-id="${t.id}">${ic('cours')} Tout le cours</button></div><p class="small mut" style="margin:8px 0 0">Si tu passes, ça ne compte pas comme une erreur, et ce thème ne reviendra pas dans tes séries pendant 3 semaines.</p></div>`;
   if(!st.done&&q.h&&!st.showHint&&!r.opt.eval)body+=`<p style="margin-top:14px"><button class="btn sm ghost" data-a="hint">${ic('idee')} Un indice</button></p>`;
@@ -614,7 +626,7 @@ function evalEndView(){
 function endView(){
   if(S.run.opt.eval)return evalEndView();
   const r=S.run;const n=r.res.filter(x=>x!==null).length;const ok1=r.res.filter(x=>x===1).length,okh=r.res.filter(x=>x===.5).length;
-  const ups=Object.entries(r.levels0).map(([id,l0])=>({id,l0,l1:lvlOf(id)})).filter(x=>x.l1!==x.l0);
+  const ups=Object.entries(r.levels0).map(([id,l0])=>({id,l0,l1:lvlOf(id)})).filter(x=>x.id!=='FR-PDJ'&&x.l1!==x.l0); /* la phrase du jour a sa propre progression (pdjPick) */
   const fails=r.items.map((it,i)=>({it,s:r.res[i]})).filter(x=>x.s===0);
   const msg=n&&ok1+okh===n?'Sans faute !':ok1+okh>=n*.75?'Très beau travail !':ok1+okh>=n/2?'Bon travail, continue !':'Courage, c’est en s’entraînant qu’on progresse !';
   return `${kidTop('home')}<main class="kidmain surphoto"><section class="bandeau bilan"><div><h1 data-in="g">${msg}</h1>
@@ -824,9 +836,9 @@ const VALUE={bronze:10,argent:25,or:60,legende:150},PRICE={bronze:60,argent:150,
 const PACKS={bronze:{nom:'Pack Bronze',odds:[.70,.25,.045,.005],min:null},argent:{nom:'Pack Argent',odds:[.40,.45,.13,.02],min:'argent'},or:{nom:'Pack Or',odds:[.15,.45,.33,.07],min:'or'},legende:{nom:'Pack Légende',odds:[0,0,.6,.4],min:'legende'}};
 const RORD=['bronze','argent','or','legende'];
 const priceOf=p=>Math.round(PRICE[p.rar]*(p.icone?1.6:p.star?1.4:1)/10)*10;
-/* points pour quitter le niveau L : 150 × L avant la nouvelle règle, 200 × L à partir du niveau atteint ce jour-là */
+/* points pour quitter le niveau L : 150 × L avant la nouvelle règle, 200 × L après le niveau en cours ce jour-là */
 const xpNeed0=L=>75*L*(L+1);
-const xpNeedDe=l0=>L=>L<l0?xpNeed0(L):xpNeed0(l0-1)+100*(L*(L+1)-(l0-1)*l0);
+const xpNeedDe=l0=>L=>L<=l0?xpNeed0(L):xpNeed0(l0)+100*(L*(L+1)-l0*(l0+1));
 const STATLAB={TIR:'Maths',PAS:'Français',DRI:'Sciences',VIT:'Régularité',DEF:'Révisions',PHY:'Écriture'};
 /* points d’une réponse ; une question « Champion » réussie du premier coup en vaut 5 de plus */
 const xpDe=r=>r.atelier?(r.note||0)*5:r.mission?(r.statut==='valide'?30:0):!r.ok?0:(r.essais===1&&!r.indice?(r.niveau>=5?15:10):5)+(r.defi&&r.essais===1?10:0);
@@ -1071,6 +1083,8 @@ document.addEventListener('input',e=>{if(e.target.id==='atlt'&&S.atl)S.atl.text=
 document.addEventListener('change',e=>{
   const pf=e.target.dataset&&e.target.dataset.prof;if(pf){const prof=S.d.club.find(x=>x.id==='profil')||{id:'profil'};const v=e.target.value;put('club',{...prof,[pf]:pf==='num'||pf==='hs'?+v:v}).catch(()=>{});render();return}
   const sl=e.target.dataset&&e.target.dataset.slot;if(sl!=null){const c=club();const ids=c.team.slice();const v=e.target.value||null;const j=ids.indexOf(v);if(v&&j>=0)ids[j]=null;ids[+sl]=v;put('club',{id:'equipe',ids}).catch(()=>{});render();return}if(e.target.id==='hmat'){S.histMat=e.target.value;S.histN=100;render()}});
+/* dans une zone à plusieurs lignes, Entrée valide aussi */
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches?.('textarea#ans')&&!S.run.st.done){e.preventDefault();e.stopImmediatePropagation();e.target.form.requestSubmit()}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&S.view==='kid'&&S.kid==='run'&&S.run.st.done&&document.activeElement?.id!=='nextb'&&!$('#dlg').open){e.preventDefault();$('#nextb')?.click()}});
 
 /* ---------- démarrage ---------- */

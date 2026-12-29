@@ -135,7 +135,7 @@ textarea{min-height:80px}
 .theme{background:var(--paper);border-radius:var(--r);padding:18px 20px;display:flex;flex-direction:column;gap:11px;justify-content:space-between;border:1px solid var(--line)}
 .theme.cours{background:light-dark(#fff8dc,#2a2610);border-color:light-dark(#f1dc8c,#5d5220)}
 .theme h3{margin:0;font-size:27px}
-.lv{display:inline-flex;gap:4px;align-items:flex-end;height:22px;flex:none}.lv i{width:9px;height:8px;border-radius:2.5px;background:light-dark(#cdd6cb,#3a4a41)}.lv i:nth-child(2){height:12px}.lv i:nth-child(3){height:17px}.lv i:nth-child(4){height:22px}.lv i.on{background:var(--acc)}.lv i.max{background:var(--green)}
+.lv{display:inline-flex;gap:4px;align-items:flex-end;height:22px;flex:none}.lv i{width:9px;height:8px;border-radius:2.5px;background:light-dark(#cdd6cb,#3a4a41)}.lv i:nth-child(2){height:11px}.lv i:nth-child(3){height:15px}.lv i:nth-child(4){height:18px}.lv i:nth-child(5){height:22px}.lv i.on{background:var(--acc)}.lv i.max{background:var(--green)}
 .kidcard{background:var(--paper);border-radius:26px;padding:clamp(18px,3.6vw,36px);margin-top:14px;border:1px solid var(--line)}
 .miss{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;padding:14px 0;border-top:1.5px solid var(--line)}
 .tag{display:inline-flex;align-items:center;gap:8px;font:800 23px/1.05 var(--titre);color:var(--acc-t)}
@@ -161,6 +161,7 @@ textarea{min-height:80px}
 .question{margin-top:12px;box-shadow:0 24px 50px rgb(0 20 5/.32);border:0}
 .consigne{font-family:var(--lire);font-size:clamp(22px,3vw,30px);line-height:1.38;margin:16px 0 22px;white-space:pre-line;text-wrap:pretty}
 .answer{font-size:28px;min-height:72px;font-family:var(--lire);border-width:3px;border-radius:16px}
+textarea.answer{width:100%;padding:12px 16px;line-height:1.35;font-size:24px;resize:none}
 .answer:focus{outline:0;box-shadow:none;border-color:var(--acc-t)}
 .choices{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
 .choice{position:relative;font-family:var(--lire);font-size:23px;min-height:72px;border:0;border-radius:16px;background:var(--soft);cursor:pointer;padding:10px 16px;text-align:center;color:var(--ink);box-shadow:0 3px 0 light-dark(#cbd5c6,#0b120e);transition:transform .1s,box-shadow .1s,background .15s}

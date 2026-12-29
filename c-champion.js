@@ -19,7 +19,7 @@ CE2.champion=champion;
 CE2.banque=(id,h,B)=>B.map((it,i)=>()=>{const key=`c5-${id}-${i}`;
   if(it.ord)return {t:'ord',q:it.q,items:it.ord,sol:it.ord.join(' → '),h:it.h||h,x:it.x||'Ordre : '+it.ord.join(' → '),key};
   const [q,a,x,o]=it;if(Array.isArray(a))return {t:'qcm',q,ch:a,ok:a[0],sol:a[0],h,x:x||`Réponse : ${a[0]}.`,key,...o};
-  const acc=a.split('|');return /^\d+$/.test(acc[0])?{t:'in',q,n:+acc[0],num:1,sol:fmt(+acc[0]),h,x:x||`Réponse : ${acc[0]}.`,key,...o}:{t:'in',q,a:acc,sol:acc[0],h,x:x||`Réponse : ${acc[0]}.`,key,...o}});
+  const acc=a.split('|');return /^\d+$/.test(acc[0])?{t:'in',q,n:+acc[0],num:1,alt:acc.slice(1),sol:fmt(+acc[0]),h,x:x||`Réponse : ${acc[0]}.`,key,...o}:{t:'in',q,a:acc,sol:acc[0],h,x:x||`Réponse : ${acc[0]}.`,key,...o}});
 const banque=CE2.banque;
 
 /* ===================== NOMBRES ET CALCUL ===================== */
@@ -39,19 +39,19 @@ champion('MA-CALC',[
 champion('MA-TABLES',[
  ()=>{const x=R.int(4,12),a=R.int(3,9),b=R.int(3,25);return num(x,`Je pense à un nombre. Je le multiplie par ${a}, puis j’ajoute ${b}. Je trouve ${x*a+b}. Quel est mon nombre ?`,'Remonte : enlève ce qui a été ajouté, puis cherche dans la table.',`${x*a+b} − ${b} = ${x*a}, et ${x*a} = ${a} × ${x}.`,'tab-pense')},
  ()=>{const [a,b,c,d]=R.pick([[6,6,4,9],[8,3,4,6],[8,6,12,4],[6,4,8,3],[9,4,6,6],[6,8,12,4],[4,10,8,5],[6,9,18,3],[8,9,12,6],[4,6,3,8]]);return num(d,`Les deux multiplications donnent le même résultat. Quel nombre manque ?\n${a} × ${b} = ${c} × ___`,'Calcule d’abord le côté complet.',`${a} × ${b} = ${a*b}, et ${c} × ${d} = ${a*b}.`,'tab-egal')},
- ()=>{const a=R.int(6,9),b=R.int(6,9),c=R.int(4,9),d=R.int(3,9);const plus=R.chance(.5)||a*b<c*d;const n=plus?a*b+c*d:a*b-c*d;return num(n,`Calcule :\n(${a} × ${b}) ${plus?'+':'−'} (${c} × ${d})`,'Fais d’abord les calculs entre parenthèses.',`${a*b} ${plus?'+':'−'} ${c*d} = ${n}`,'tab-paren')},
- ()=>{const a=R.int(12,19),b=R.int(6,9);return num(a*b,`Calcule de tête : ${a} × ${b}`,`Coupe ${a} en 10 + ${a-10}, multiplie chaque morceau par ${b}, puis additionne.`,`10 × ${b} = ${10*b}, ${a-10} × ${b} = ${(a-10)*b}, total ${a*b}.`,'tab-distri')}
+ ()=>{const a=R.int(6,9),b=R.int(6,9),c=R.int(4,9),d=R.int(3,9);const plus=R.chance(.5)||a*b<=c*d;const n=plus?a*b+c*d:a*b-c*d;return num(n,`Calcule :\n(${a} × ${b}) ${plus?'+':'−'} (${c} × ${d})`,'Fais d’abord les calculs entre parenthèses.',`${a*b} ${plus?'+':'−'} ${c*d} = ${n}`,'tab-paren')},
+ ()=>{const u=R.int(2,8),e=R.int(2,4)*10,a=e+u,b=R.int(4,9);return num(a*b,`Calcule de tête : ${a} × ${b}`,`Coupe ${a} en ${e} + ${u}, multiplie chaque morceau par ${b}, puis additionne.`,`${e} × ${b} = ${e*b}, ${u} × ${b} = ${u*b}, total ${a*b}.`,'tab-distri')}
 ]);
 champion('MA-OPER',[
  ()=>{const n=R.int(120,480),e=R.int(60,240),a=R.pick([7,8,9]),b=R.pick([3,4,5]);return num(n*a+e*b,`Au stade, ${n} adultes ont payé ${a} € et ${e} enfants ont payé ${b} €. Combien d’argent a-t-on récolté (en €) ?`,'Calcule séparément l’argent des adultes et celui des enfants.',`${n} × ${a} = ${fmt(n*a)}, ${e} × ${b} = ${fmt(e*b)}, total ${fmt(n*a+e*b)} €.`,'op-stade')},
  ()=>{const r=R.int(1200,4800),x=R.int(1300,4900);return num(x,`Quel nombre faut-il enlever à ${fmt(r+x)} pour trouver ${fmt(r)} ?`,'C’est un nombre à trou : pose la soustraction du grand nombre moins le résultat.',`${fmt(r+x)} − ${fmt(r)} = ${fmt(x)}`,'op-trou')},
- ()=>{const a=R.int(23,68),b=R.int(12,29);return {...num(a*b,`Pose et calcule : ${a} × ${b}`,`Calcule ${a} × ${b%10}, puis ${a} × ${b-b%10}, et additionne les deux lignes.`,`${a} × ${b%10} = ${a*(b%10)}, ${a} × ${b-b%10} = ${fmt(a*(b-b%10))}, total ${fmt(a*b)}.`,'op-mul2')}},
+ ()=>{const a=R.int(123,489),b=R.int(2,4)*10+R.int(3,9);return {...num(a*b,`Pose et calcule : ${a} × ${b}`,`Calcule ${a} × ${b%10}, puis ${a} × ${b-b%10}, et additionne les deux lignes.`,`${a} × ${b%10} = ${fmt(a*(b%10))}, ${a} × ${b-b%10} = ${fmt(a*(b-b%10))}, total ${fmt(a*b)}.`,'op-mul2')}},
  ()=>{const a=R.int(1500,3900),b=R.int(800,1900),c=R.int(300,1400);const [p]=R.sample(NOMS,1);return num(a+b-c,`Le compteur de vues de la vidéo de ${p} affiche ${fmt(a)} lundi. Mardi, il gagne ${fmt(b)} vues. Mercredi, on lui en retire ${fmt(c)} qui étaient fausses. Combien affiche-t-il ?`,'Deux opérations à la suite : une addition, puis une soustraction.',`${fmt(a)} + ${fmt(b)} = ${fmt(a+b)}, puis − ${fmt(c)} = ${fmt(a+b-c)}.`,'op-deux')}
 ]);
 champion('MA-DIV',[
  ()=>{const d=R.int(6,9),q=R.int(5,9),r=R.int(1,d-1),n=d*q+r,lo=n-R.int(0,d-1);return num(n,`Je suis un nombre entre ${lo} et ${lo+d-1}. Quand on me partage en ${d} parts égales, il reste ${r}. Qui suis-je ?`,`Cherche un nombre de la table de ${d}, puis ajoute ${r}.`,`${d} × ${q} = ${d*q}, et ${d*q} + ${r} = ${n}.`,'div-qui')},
  ()=>{const b=R.pick([6,8,10]),k=R.int(5,9),r=R.int(1,b-1),n=b*k+r;return num(b-r,`Une fermière a ${n} œufs. Elle les range dans des boîtes de ${b}. Combien d’œufs lui manque-t-il pour remplir la dernière boîte ?`,'Combien de boîtes pleines ? Combien d’œufs dans la boîte commencée ?',`${n} = ${k} × ${b} + ${r}. La dernière boîte contient ${r} œuf${r>1?'s':''}, il en manque ${b} − ${r} = ${b-r}.`,'div-oeufs')},
- ()=>{const p=R.int(3,6),q=R.int(6,12),t=R.int(2,4);return num(q,`${t} paquets de ${p*q} cartes sont partagés entre ${t*p} enfants. Combien de cartes reçoit chaque enfant ?`,'Trouve d’abord le nombre total de cartes.',`${t} × ${p*q} = ${t*p*q}, et ${t*p*q} ÷ ${t*p} = ${q}.`,'div-cartes')},
+ ()=>{const p=R.int(3,6),q=R.int(6,12),t=R.int(2,4);return num(q,`${t} paquets de ${p*q} cartes sont partagés entre ${t*p} enfants. Combien de cartes reçoit chaque enfant ?`,'Cherche d’abord combien d’enfants se partagent un seul paquet.',`${t*p} ÷ ${t} = ${p} enfants pour un paquet, et ${p*q} ÷ ${p} = ${q} cartes chacun.`,'div-cartes')},
  ()=>{const u=R.int(3,8),n=R.int(4,6),m=R.int(7,9);return num(u*m,`${n} ballons identiques coûtent ${u*n} €. Combien coûtent ${m} ballons (en €) ?`,'Cherche d’abord le prix d’un seul ballon.',`Un ballon : ${u*n} ÷ ${n} = ${u} €. ${m} ballons : ${m} × ${u} = ${u*m} €.`,'div-unite')}
 ]);
 champion('MA-PROB',[
@@ -64,14 +64,14 @@ champion('MA-PROB',[
 champion('MA-FRA',[
  ()=>{const d=R.pick([3,4,5,6,8]),n=R.int(2,d-1),k=R.int(3,9);return num(d*k-n*k,`Une équipe a ${d*k} ballons. Les ${n}/${d} sont dégonflés. Combien de ballons sont encore bons ?`,`Partage ${d*k} en ${d} parts égales. Une part, c’est 1/${d}.`,`1/${d} de ${d*k} = ${k}. ${n}/${d} = ${n*k}. Bons : ${d*k} − ${n*k} = ${d*k-n*k}.`,'fr-quantite')},
  ()=>{const f=R.pick([[['1/8',1],['1/4',2],['3/8',3],['1/2',4]],[['1/4',2],['3/8',3],['1/2',4],['3/4',6]],[['1/6',1],['1/3',2],['1/2',3],['5/6',5]],[['1/8',1],['1/2',4],['5/8',5],['3/4',6]],[['1/10',1],['1/5',2],['1/2',5],['4/5',8]],[['1/12',1],['1/6',2],['1/4',3],['1/3',4]]]);return ordre(f.map(z=>z[0]),'Range ces fractions de la plus petite à la plus grande.','Écris-les toutes avec le même nombre en bas. Exemple : 1/4 = 2/8.','Ordre : '+f.map(z=>z[0]).join(' < '),'fr-range')},
- ()=>{const [d,k]=R.pick([[8,4],[8,2],[6,3],[6,2],[10,5],[12,4],[12,3]]);const u=d/k;const a=R.int(1,d-u-1);const r=d-a-u;return fr(r,d,`Zoé mange ${a}/${d} d’un gâteau et Hugo en mange 1/${k}. Quelle fraction du gâteau reste-t-il ?`,`Transforme 1/${k} en ${d}es : 1/${k} = ?/${d}.`,`1/${k} = ${u}/${d}. ${a}/${d} + ${u}/${d} = ${a+u}/${d}. Il reste ${r}/${d}.`,'fr-gateau')},
+ ()=>{const [d,k]=R.pick([[8,4],[8,2],[6,3],[6,2],[10,5],[12,4],[12,3]]);const u=d/k;const a=R.int(1,d-u-1);const r=d-a-u;return fr(r,d,`Zoé mange ${a}/${d} d’un gâteau et Hugo en mange 1/${k}. Quelle fraction du gâteau reste-t-il ?`,`Écris 1/${k} avec ${d} en bas : 1/${k} = ?/${d}.`,`1/${k} = ${u}/${d}. ${a}/${d} + ${u}/${d} = ${a+u}/${d}. Il reste ${r}/${d}.`,'fr-gateau')},
  ()=>{const d=R.pick([3,4,5,6]),k=R.int(4,9);return num(d*k,`1/${d} des élèves d’une école de foot sont gardiens. Il y a ${k} gardiens. Combien d’élèves y a-t-il dans cette école de foot ?`,`Si une part sur ${d} vaut ${k}, combien valent les ${d} parts ?`,`${d} × ${k} = ${d*k} élèves.`,'fr-inverse')}
 ]);
 champion('MA-HEURE',[
  ()=>{const f=R.int(16,20)*60+R.pick([0,5,10,15,20]),d1=R.pick([45,50,90,95]),d2=R.pick([25,35,40]);const s=f-d1-d2;return heure(Math.floor(s/60),s%60,`Le match commence à ${hm(f)}. Il faut ${d2} min d’échauffement, et le trajet dure ${hm(d1).replace(/^0 h /,'')+(d1<60?' min':'')}. À quelle heure faut-il partir au plus tard ?`,'Remonte le temps : enlève l’échauffement, puis le trajet.',`${hm(f)} − ${d2} min = ${hm(f-d2)}. Encore le trajet en moins : ${hm(s)}.`,'h-depart')},
  ()=>{const a=R.int(20,23)*60+R.pick([10,20,25,40,50]),d=R.int(7,10)*60+R.pick([5,15,30,35]);const b=a+d;return heure(Math.floor(d/60),d%60,`Un train de nuit part à ${hm(a)} et arrive le lendemain à ${hm(b)}. Combien de temps dure le voyage ? (exemple : 6 h 05)`,'Va d’abord jusqu’à minuit, puis de minuit à l’arrivée.',`Jusqu’à minuit : ${hm(1440-a)}. Après minuit : ${hm(b)}. En tout : ${hm(d)}.`,'h-nuit')},
  ()=>{const s=R.int(9,15)*60+R.pick([0,10,15,30]),a=R.pick([35,45,50]),p=R.pick([10,15,20]),e=s+2*a+p;return heure(Math.floor(e/60),e%60,`Un tournoi débute à ${hm(s)}. Il y a deux matchs de ${a} min, avec une pause de ${p} min entre les deux. À quelle heure finit-il ?`,'Additionne toutes les durées, puis change les minutes en heures.',`${a} + ${p} + ${a} = ${2*a+p} min = ${hm(2*a+p)}. Fin : ${hm(e)}.`,'h-tournoi')},
- ()=>{const m=R.int(12,25),j=R.int(4,7);const t=m*j;return heure(Math.floor(t/60),t%60,`Inès s’entraîne ${m} min par jour pendant ${j} jours. Combien de temps cela fait-il en tout ? (exemple : 1 h 05)`,'Trouve d’abord le total en minutes. 60 min = 1 h.',`${m} × ${j} = ${t} min = ${hm(t)}.`,'h-total')}
+ ()=>{const m=R.int(16,25),j=R.int(4,7);const t=m*j;return heure(Math.floor(t/60),t%60,`Inès s’entraîne ${m} min par jour pendant ${j} jours. Combien de temps cela fait-il en tout ? (exemple : 1 h 05)`,'Trouve d’abord le total en minutes. 60 min = 1 h.',`${m} × ${j} = ${t} min = ${hm(t)}.`,'h-total')}
 ]);
 champion('MA-LONG',[
  ()=>{const l=R.int(4,12),L=l+R.int(3,12),p=2*(l+L);return num(l,`Un rectangle a un périmètre de ${p} cm. Sa longueur mesure ${L} cm. Combien mesure sa largeur (en cm) ?`,'La moitié du périmètre, c’est une longueur et une largeur.',`${p} ÷ 2 = ${p/2} ; ${p/2} − ${L} = ${l} cm.`,'l-largeur')},
@@ -88,7 +88,7 @@ champion('MA-MASSE',[
 champion('MA-EURO',[
  ()=>{const p=R.int(5,14)*10+R.pick([0,5]),b=R.pick([1000,2000]);const n=Math.floor(b/p);return num(n,`Un cahier coûte ${eur(p)}. Combien de cahiers peut-on acheter au maximum avec un billet de ${b/100} € ?`,`Combien de fois peux-tu payer ${eur(p)} sans dépasser ${b/100} € ?`,`${n} × ${eur(p)} = ${eur(n*p)}. Un de plus coûterait ${eur((n+1)*p)} : trop cher.`,'e-max')},
  ()=>{const a=R.int(12,29)*10,b=R.int(5,11)*10+5,n=R.int(2,4),m=R.int(2,3);const t=a*n+b*m,p=t<1000?1000:2000;return money(p-t,`J’achète ${n} sandwichs à ${eur(a)} et ${m} jus à ${eur(b)}. Je paie avec un billet de ${p/100} €. Combien me rend-on ?`,'Calcule le prix des sandwichs, puis des jus, puis la monnaie.',`${eur(a*n)} + ${eur(b*m)} = ${eur(t)} ; ${p/100} € − ${eur(t)} = ${eur(p-t)}.`,'e-monnaie')},
- ()=>{const u=R.int(8,19)*10,n=R.int(4,6),pr=u*n-R.int(4,9)*10;return money(u*n-pr,`Un stylo coûte ${eur(u)}. Le lot de ${n} stylos coûte ${eur(pr)}. Combien économise-t-on en achetant le lot plutôt que ${n} stylos un par un ?`,`Calcule d’abord le prix de ${n} stylos achetés séparément.`,`${n} × ${eur(u)} = ${eur(u*n)} ; ${eur(u*n)} − ${eur(pr)} = ${eur(u*n-pr)}.`,'e-lot')},
+ ()=>{const u=R.int(8,19)*10,n=R.int(4,6),pr=u*n-R.int(4,9)*10;return money(u*n-pr,`Un stylo coûte ${eur(u)}. Le lot de ${n} stylos coûte ${eur(pr)}. Combien économise-t-on en achetant le lot plutôt que ${n} stylos un par un ? (en euros, exemple : 0,20 €)`,`Calcule d’abord le prix de ${n} stylos achetés séparément.`,`${n} × ${eur(u)} = ${eur(u*n)} ; ${eur(u*n)} − ${eur(pr)} = ${eur(u*n-pr)}.`,'e-lot')},
  ()=>{const c=R.int(24,48),s=R.int(3,6),d=R.int(5,15);const m=Math.ceil((c-d)/s);return num(m,`Sami veut un ballon à ${c} €. Il a déjà ${d} € et reçoit ${s} € par semaine. Dans combien de semaines, au minimum, pourra-t-il l’acheter ?`,'Combien d’argent lui manque-t-il ? Combien de semaines pour le réunir ?',`Il manque ${c-d} €. ${m-1} semaine${m-1>1?'s':''} : ${(m-1)*s} €, pas assez. ${m} semaines : ${m*s} €.`,'e-semaines')}
 ]);
 champion('MA-DATA',[
@@ -98,11 +98,11 @@ champion('MA-DATA',[
 ]);
 /* ===================== GÉOMÉTRIE ===================== */
 champion('MA-GEO',banque('MA-GEO','Dessine la figure sur une feuille pour vérifier.',[
- ['Un quadrilatère a 4 côtés égaux mais aucun angle droit. C’est…',['un losange','un carré','un rectangle'],'4 côtés égaux : un losange. Avec des angles droits, ce serait un carré.'],
- ['Combien d’axes de symétrie a un rectangle qui n’est pas un carré ?',['2','4','1'],'Un axe vertical et un axe horizontal. Les diagonales ne sont pas des axes de symétrie.'],
+ ['Quelle phrase est vraie ?',['Tous les carrés sont des losanges.','Tous les losanges sont des carrés.','Tous les rectangles sont des carrés.'],'Un carré a 4 côtés égaux : c’est un losange particulier. Mais un losange n’a pas toujours des angles droits.'],
+ ['Combien d’axes de symétrie ont, à eux deux, un carré et un rectangle (qui n’est pas un carré) ?','6','Le carré en a 4 (avec les diagonales), le rectangle 2 : 4 + 2 = 6.'],
  ['On coupe un carré en suivant une diagonale. Quelles figures obtient-on ?',['2 triangles rectangles','2 rectangles','2 triangles à 3 côtés égaux'],'Chaque moitié garde un angle droit du carré.'],
  ['Je suis un triangle. J’ai un angle droit et deux côtés de même longueur. Je suis…',['un triangle rectangle isocèle','un triangle équilatéral','un triangle quelconque'],'Angle droit : rectangle. Deux côtés égaux : isocèle.'],
- ['Un cercle a un diamètre de 12 cm. Combien mesure son rayon (en cm) ?','6','Le rayon est la moitié du diamètre : 12 ÷ 2 = 6 cm.'],
+ ['Trois cercles de rayon 4 cm sont alignés côte à côte et se touchent. Quelle est la longueur totale (en cm) ?','24','Diamètre : 4 × 2 = 8 cm. Trois diamètres : 3 × 8 = 24 cm.'],
  ['On colle deux carrés identiques côte à côte, bord contre bord. Quelle figure obtient-on ?',['un rectangle','un losange','un grand carré'],'La longueur vaut deux fois la largeur : c’est un rectangle.'],
  ['Un carré de 6 cm de côté est collé à un autre carré de 6 cm, bord contre bord. Quel est le périmètre de la figure obtenue (en cm) ?','36','C’est un rectangle de 12 cm sur 6 cm : 2 × (12 + 6) = 36 cm. Les bords collés ne comptent plus.'],
  ['Laquelle de ces phrases est vraie ?',['Tous les carrés sont des rectangles','Tous les rectangles sont des carrés','Un losange a toujours 4 angles droits'],'Un carré a 4 angles droits : c’est un rectangle particulier.'],
@@ -114,15 +114,15 @@ champion('MA-SOL',banque('MA-SOL','Imagine le solide posé devant toi, ou prends
  ['On fabrique l’armature d’un cube avec des pailles de 9 cm. Quelle longueur de paille faut-il en tout (en cm) ?','108','Un cube a 12 arêtes : 12 × 9 = 108 cm.'],
  ['On empile des petits cubes pour faire un grand cube de 3 petits cubes de côté. Combien de petits cubes faut-il ?','27','Un étage : 3 × 3 = 9. Trois étages : 9 × 3 = 27.'],
  ['Combien de sommets ont, à eux deux, un cube et une pyramide à base carrée ?','13','Cube : 8 sommets. Pyramide à base carrée : 5. Total 13.'],
- ['Sur un dé, deux faces opposées font toujours 7 en tout. Quelle face est opposée au 2 ?','5','7 − 2 = 5.'],
+ ['Un dé est posé sur la table. La face 3 est dessous. Quelle est la somme des 5 faces qu’on peut voir en tournant autour ?','18','1 + 2 + 3 + 4 + 5 + 6 = 21, puis 21 − 3 = 18.'],
  ['Un pavé droit mesure 5 cm, 3 cm et 2 cm. Quelle est la longueur totale de ses arêtes (en cm) ?','40','Il a 4 arêtes de chaque longueur : 4 × (5 + 3 + 2) = 40 cm.'],
  ['Quel solide peut rouler ET tenir debout sur une face plate ?',['le cylindre','la boule','le cube'],'Le cylindre a deux faces planes rondes et une surface courbe.'],
- ['Combien d’arêtes a une pyramide à base carrée ?','8','4 autour de la base et 4 qui montent vers le sommet.']]));
+ ['Combien d’arêtes ont, à eux deux, un cube et une pyramide à base carrée ?','20','Cube : 12. Pyramide : 4 autour de la base et 4 qui montent, donc 8. 12 + 8 = 20.']]));
 champion('MA-ANG',[
  ()=>{const h=R.pick([1,2,3,4,5,7,8,9,10,11]);const e=Math.min(h,12-h);const ok=e<3?'aigu':e===3?'droit':'obtus';return {t:'qcm',q:`Il est ${h} h pile. Quel angle forment les deux aiguilles (le plus petit des deux) ?`,ch:['aigu','droit','obtus'],ok,sol:ok,keep:1,h:'À 3 h pile, l’angle est droit. Dessine l’horloge et compare.',x:`À ${h} h, l’angle est ${ok}. À 3 h et 9 h, il est droit.`,key:'c5-ang-h'+h}},
  ...banque('MA-ANG','Compare toujours avec l’angle droit de ton équerre.',[
- ['Combien d’angles droits peut avoir un triangle au maximum ?','1','Avec deux angles droits, les côtés seraient parallèles et ne se rejoindraient jamais.'],
- ['Un polygone a 6 côtés. Combien a-t-il de sommets et comment s’appelle-t-il ?',['6 sommets, hexagone','5 sommets, pentagone','8 sommets, octogone'],'Un polygone a autant de sommets que de côtés. 6 côtés : hexagone.'],
+ ['Un quadrilatère a déjà 3 angles droits. Que peut-on dire du 4e angle ?',['il est droit aussi','il est forcément aigu','il est forcément obtus'],'Les côtés sont parallèles deux à deux : la figure est un rectangle.'],
+ ['Un hexagone a tous ses côtés égaux et un périmètre de 48 cm. Combien mesure un côté (en cm) ?','8','Un hexagone a 6 côtés : 48 ÷ 6 = 8 cm.'],
  ['On partage un angle droit en deux parties égales. Les deux angles obtenus sont…',['aigus','obtus','droits'],'Plus petits qu’un angle droit : ils sont aigus.'],
  ['On met deux angles droits côte à côte. On obtient…',['un angle plat (une ligne droite)','un angle aigu','un angle droit'],'Deux angles droits côte à côte forment une ligne droite.'],
  ['Un triangle a trois côtés de 5 cm, 5 cm et 8 cm. Il est…',['isocèle','équilatéral','quelconque'],'Exactement deux côtés égaux : isocèle.'],
@@ -134,11 +134,11 @@ champion('CM1-NUM',[
  ()=>{const a=R.int(2,9),b=R.int(11,98),c=R.int(11,98);const n=a*100000+b*1000+c*10;return num(n,`Quel nombre est égal à ${a} centaines de mille + ${b} milliers + ${c} dizaines ?`,'Écris chaque morceau en chiffres avant d’additionner.',`${fmt(a*100000)} + ${fmt(b*1000)} + ${c*10} = ${fmt(n)}`,'g-morceaux')},
  ()=>{const z=R.chance(.6);let s=R.sample([1,2,3,4,5,6,7,8,9],z?5:6);if(z)s.push(0);s=R.shuf(s);const u=[...s].sort((a,b)=>a-b);if(u[0]===0){u[0]=u[1];u[1]=0}const pair=[...s].sort((a,b)=>b-a);const petit=R.chance(.5);const n=+(petit?u:pair).join('');return num(n,`Avec les chiffres ${s.join(', ')} (chacun une seule fois), écris le plus ${petit?'petit':'grand'} nombre de 6 chiffres possible.`,'Commence par le chiffre des centaines de mille. Un nombre ne commence pas par 0.',`Le plus ${petit?'petit':'grand'} est ${fmt(n)}.`,'g-cartes')},
  ()=>{const n=R.int(12,98)*10000+R.int(1000,9999);if(n%10000===5000)return num(Math.round((n+1)/10000)*10000,`Arrondis ${fmt(n+1)} à la dizaine de mille la plus proche.`,'Regarde le chiffre des milliers.',`On trouve ${fmt(Math.round((n+1)/10000)*10000)}.`,'g-arr');const r=Math.round(n/10000)*10000;return num(r,`Arrondis ${fmt(n)} à la dizaine de mille la plus proche.`,'Entre quelles dizaines de mille se trouve-t-il ? Regarde le chiffre des milliers.',`${fmt(Math.floor(n/10000)*10000)} < ${fmt(n)} < ${fmt(Math.floor(n/10000)*10000+10000)}. La plus proche est ${fmt(r)}.`,'g-arr')},
- ()=>{const n=R.int(100,989)*1000-R.int(1,3)*100;const k=R.int(4,9)*100;return num(n+k,`${fmt(n)} + ${k} = ?`,'Attention au passage au millier suivant : fais une étape au millier rond.',`${fmt(n)} + ${1000-n%1000} = ${fmt(n+1000-n%1000)}, puis encore ${k-(1000-n%1000)}.`,'g-passage')}
+ ()=>{const n=R.int(100,989)*1000-R.int(1,3)*100;const k=R.int(14,39)*100;return num(n+k,`${fmt(n)} + ${fmt(k)} = ?`,'Attention au passage au millier suivant : fais une étape au millier rond.',`${fmt(n)} + ${1000-n%1000} = ${fmt(n+1000-n%1000)}, puis encore ${fmt(k-(1000-n%1000))}.`,'g-passage')}
 ]);
 champion('CM1-FRA',[
  ()=>{const d=R.pick([4,5,6,8]),n=R.int(2,d-1),k=R.int(6,15);return num(d*k,`Les ${n}/${d} des élèves d’une école mangent à la cantine : cela fait ${n*k} enfants. Combien d’élèves y a-t-il dans l’école ?`,`Trouve d’abord ce que vaut 1/${d}.`,`1/${d} : ${n*k} ÷ ${n} = ${k}. ${d}/${d} : ${d} × ${k} = ${d*k}.`,'f-inverse')},
- ()=>{const d=R.pick([4,5,6,8]),e=R.int(2,4),n=R.int(1,d-1),p=R.int(n+1,d);return fr(e*d+n-p,d,`Il y avait ${e} pizzas entières et ${n}/${d} de pizza. On en mange ${p}/${d}. Quelle fraction de pizza reste-t-il ? (écris une seule fraction)`,`Écris d’abord ${e} pizzas entières en ${d}es.`,`${e} = ${e*d}/${d}. ${e*d}/${d} + ${n}/${d} − ${p}/${d} = ${e*d+n-p}/${d}.`,'f-pizzas')},
+ ()=>{const d=R.pick([4,5,6,8]),e=R.int(2,4),n=R.int(1,d-1),p=R.int(n+1,d);return fr(e*d+n-p,d,`Il y avait ${e} pizzas entières et ${n}/${d} de pizza. On en mange ${p}/${d}. Quelle fraction de pizza reste-t-il ? (écris une seule fraction)`,`Écris d’abord ${e} pizzas entières avec ${d} en bas : ${e} = ?/${d}.`,`${e} = ${e*d}/${d}. ${e*d}/${d} + ${n}/${d} − ${p}/${d} = ${e*d+n-p}/${d}.`,'f-pizzas')},
  ()=>{const [q,t]=R.pick([[60,['1/4',15,'1/3',20]],[60,['1/2',30,'1/5',12]],[48,['1/2',24,'1/3',16]],[40,['1/4',10,'2/5',16]],[36,['1/3',12,'1/4',9]],[72,['1/2',36,'1/8',9]]]);return num(q-t[1]-t[3],`Un album a ${q} pages. Adam en remplit ${t[0]} le matin et ${t[2]} l’après-midi. Combien de pages sont encore vides ?`,'Calcule le nombre de pages du matin, puis celui de l’après-midi.',`Matin : ${t[1]}. Après-midi : ${t[3]}. Reste : ${q} − ${t[1]} − ${t[3]} = ${q-t[1]-t[3]}.`,'f-album')},
  ()=>{const f=R.pick([['3/4','1','5/4','3/2'],['2/3','5/6','1','4/3'],['1/2','7/10','1','6/5'],['5/8','3/4','9/8','3/2'],['1/3','1/2','2/3','7/6']]);return ordre(f,'Range ces nombres du plus petit au plus grand.','Écris-les avec le même nombre en bas, et compare chaque fraction avec 1.','Ordre : '+f.join(' < '),'f-range')}
 ]);
@@ -151,7 +151,7 @@ champion('CM1-DEC',[
 champion('CM1-OPER',[
  ()=>{const d=R.int(6,9),q=R.int(34,98),r=R.int(1,d-1);return num(d*q+r,`Dans une division, le diviseur est ${d}, le quotient ${q} et le reste ${r}. Quel est le nombre de départ (le dividende) ?`,'Fais la vérification : diviseur × quotient + reste.',`${d} × ${q} + ${r} = ${d*q} + ${r} = ${d*q+r}.`,'o-dividende')},
  ()=>{const b=R.pick([6,8]),n=R.int(14,45),c=R.int(4,9),r=R.int(1,b-1);const t=b*n+r;return num((n)*c,`Un marchand a ${t} pommes. Il fait le plus possible de sachets de ${b} pommes et vend chaque sachet ${c} €. Combien gagne-t-il (en €) ?`,'Combien de sachets complets ? Le reste ne se vend pas.',`${t} = ${b} × ${n} + ${r} : ${n} sachets. ${n} × ${c} = ${n*c} €.`,'o-sachets')},
- ()=>{const a=R.int(124,389),b=R.int(23,48);return num(a*b,`Pose et calcule : ${a} × ${b}`,'N’oublie pas le 0 de décalage à la deuxième ligne.',`${a} × ${b%10} = ${fmt(a*(b%10))} ; ${a} × ${b-b%10} = ${fmt(a*(b-b%10))} ; total ${fmt(a*b)}.`,'o-mul')},
+ ()=>{const b=R.int(23,48),p=R.int(12,19),c=R.int(110,190);return num(b*p+c*3,`Une école achète ${b} livres à ${p} € et ${c} cahiers à 3 €. Combien paie-t-elle en tout (en €) ?`,'Pose deux multiplications, puis une addition.',`Livres : ${b} × ${p} = ${fmt(b*p)} €. Cahiers : ${c} × 3 = ${fmt(c*3)} €. Total : ${fmt(b*p+c*3)} €.`,'o-ecole')},
  ()=>{const a=R.pick([25,50,15,35]),b=R.pick([4,2,20]),c=R.int(7,19);return num(a*b*c,`Calcule de tête, dans l’ordre le plus malin :\n${a} × ${c} × ${b}`,`Commence par ${a} × ${b}.`,`${a} × ${b} = ${fmt(a*b)}, puis × ${c} = ${fmt(a*b*c)}.`,'o-malin')}
 ]);
 champion('CM1-PROB',[
@@ -174,8 +174,8 @@ champion('CM1-GEO',banque('CM1-GEO','Fais un dessin précis à la règle et à l
  ['Un triangle isocèle a un périmètre de 24 cm. Son côté différent mesure 6 cm. Combien mesure chacun des deux autres côtés (en cm) ?','9','24 − 6 = 18, puis 18 ÷ 2 = 9 cm.'],
  ['Combien d’axes de symétrie a un triangle équilatéral ?','3','Un axe passe par chaque sommet.'],
  ['Combien d’axes de symétrie a un cercle ?',['une infinité','1','4'],'Tout diamètre est un axe de symétrie.'],
- ['Un prisme droit a pour bases deux hexagones. Combien a-t-il de faces en tout ?','8','6 rectangles sur les côtés et 2 hexagones : 8 faces.'],
- ['Un prisme droit a pour bases deux triangles. Combien a-t-il d’arêtes ?','9','3 en bas, 3 en haut et 3 qui les relient.'],
+ ['Un prisme droit a 10 sommets. Combien de côtés a chacune de ses bases ?','5','10 sommets partagés entre 2 bases : 5 sommets, donc 5 côtés.'],
+ ['Un prisme droit a pour bases deux hexagones. Combien a-t-il d’arêtes ?','18','6 en bas, 6 en haut et 6 qui les relient : 18.'],
  ['On trace un cercle de centre O et de rayon 5 cm. Le point M est à 7 cm de O. Où est M ?',['à l’extérieur du cercle','sur le cercle','à l’intérieur du cercle'],'7 cm est plus grand que le rayon : M est dehors.'],
  ['Deux cercles de rayon 3 cm se touchent en un seul point, l’un à côté de l’autre. Quelle distance sépare leurs centres (en cm) ?','6','3 cm + 3 cm = 6 cm.']]));
 })();
