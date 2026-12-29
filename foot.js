@@ -20,10 +20,27 @@ for(const [rar,count,[lo,hi]] of RAR)for(let i=0;i<count;i++){
 P.sort((a,b)=>b.ovr-a.ovr);
 const RARL={bronze:'Bronze',argent:'Argent',or:'Or',legende:'Légende'};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function face(p,size=92){
-  const hairs=[`<path d="M28 40 Q50 10 72 40 Q70 26 50 22 Q30 26 28 40Z" fill="${p.hair}"/>`,`<path d="M27 42 Q30 16 50 16 Q70 16 73 42 Q66 30 50 30 Q34 30 27 42Z" fill="${p.hair}"/>`,`<circle cx="50" cy="26" r="20" fill="${p.hair}"/>`,`<path d="M30 34 Q50 20 70 34 L70 30 Q50 14 30 30Z" fill="${p.hair}"/>`,`<path d="M26 44 Q24 14 50 14 Q76 14 74 44 L70 46 Q68 26 50 26 Q32 26 30 46Z" fill="${p.hair}"/>`];
-  return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true"><path d="M14 100 Q16 72 50 70 Q84 72 86 100Z" fill="${p.coul}"/><path d="M40 70 L50 82 L60 70" fill="none" stroke="#fff" stroke-width="3"/><text x="50" y="96" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="sans-serif">${p.num}</text><rect x="43" y="56" width="14" height="16" fill="${p.skin}"/>${p.hs===2?hairs[2]:''}<ellipse cx="50" cy="42" rx="21" ry="24" fill="${p.skin}"/>${p.hs!==2?hairs[p.hs]:''}<circle cx="42" cy="44" r="2.6" fill="#222"/><circle cx="58" cy="44" r="2.6" fill="#222"/><path d="M43 54 Q50 59 57 54" fill="none" stroke="#7a3b2e" stroke-width="2.4" stroke-linecap="round"/></svg>`;
-}
+/* joueur vu de dos : calques en niveaux de gris (img/j-*.webp) teintés à la couleur du maillot, de la peau et des cheveux.
+   Les vrais joueurs n’ont ni visage ni silhouette : seulement un maillot avec leur nom et leur numéro. */
+const REG={};
+const CAL={};for(const k of ['maillot','vide','peau','chev0','chev1','chev2','chev3','chev4']){const im=new Image();im.src='img/j-'+k+'.webp';CAL[k]=im;im.onload=()=>peindre()}
+const clair=c=>{const v=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));return .3*v[0]+.59*v[1]+.11*v[2]>150};
+const toile=n=>{const c=document.createElement('canvas');c.width=c.height=n;return c};
+function teinte(im,coul,n,dessus){const c=toile(n),g=c.getContext('2d');g.drawImage(im,0,0,n,n);g.globalCompositeOperation='multiply';g.fillStyle=coul;g.fillRect(0,0,n,n);if(dessus)dessus(g);g.globalCompositeOperation='destination-in';g.drawImage(im,0,0,n,n);return c}
+function calques(p){return p.star?[['vide',p.coul]]:[['peau',p.skin],['maillot',p.coul],['chev'+(p.hs||0),p.hair]]}
+function peint(cv){
+  const p=REG[cv.dataset.pl];if(!p)return;const L=calques(p);if(L.some(([k])=>!CAL[k].complete||!CAL[k].naturalWidth))return;
+  const n=Math.min(420,Math.round((cv.clientWidth||120)*Math.min(2,window.devicePixelRatio||1)));cv.width=cv.height=n;const g=cv.getContext('2d');
+  const flocage=q=>{q.globalCompositeOperation='multiply';q.globalCompositeOperation='source-over';q.globalAlpha=.94;q.fillStyle=clair(p.coul)?'#14181a':'#ffffff';q.textAlign='center';q.textBaseline='alphabetic';
+    const nm=(p.nom||'').split(' ').slice(-1)[0].toUpperCase(),F='"Sofia Sans Extra Condensed","Arial Narrow",sans-serif';let t=n*.105;q.font='800 '+t+'px '+F;const w=q.measureText(nm).width;if(w>n*.36){t*=n*.36/w;q.font='800 '+t+'px '+F}
+    const h=p.hs===4&&!p.star?.03:0;q.fillText(nm,n*.5,n*(.505+h));q.font='900 '+n*.36+'px '+F;q.fillText(p.num,n*.5,n*(.785+h));q.globalAlpha=.30;q.globalCompositeOperation='multiply';q.drawImage(CAL[p.star?'vide':'maillot'],0,0,n,n);q.globalAlpha=1};
+  for(const [k,c] of L)g.drawImage(teinte(CAL[k],c,n,k==='maillot'||k==='vide'?flocage:null),0,0);
+  cv.dataset.ok=1}
+/* on ne dessine que les joueurs visibles à l’écran : l’album en compte plus de cent */
+const oeil='IntersectionObserver' in window?new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){peint(e.target);if(e.target.dataset.ok)oeil.unobserve(e.target)}},{rootMargin:'300px'}):null;
+function peindre(){for(const c of document.querySelectorAll('canvas.pl:not([data-ok])')){if(oeil){oeil.unobserve(c);oeil.observe(c)}else peint(c)}}
+document.fonts?.load('900 40px "Sofia Sans Extra Condensed"').then(()=>{for(const c of document.querySelectorAll('canvas.pl'))delete c.dataset.ok;peindre()}).catch(()=>{});
+const joueur=p=>{REG[p.id]=p;return `<canvas class="pl" data-pl="${esc(p.id)}" aria-hidden="true"></canvas>`};
 const flag=f=>`<span class="flag" aria-hidden="true">${f.map(c=>`<i style="background:${c}"></i>`).join('')}</span>`;
 /* ---- vraies stars : noms réels, poste et pays ; notes inventées par le jeu ; aucune photo, aucun logo ---- */
 const FL={FRA:['France',['#1f3c99','#ffffff','#e1262d']],NOR:['Norvège',['#ba0c2f','#ffffff','#00205b']],ESP:['Espagne',['#c8102e','#f7d117','#c8102e']],BRA:['Brésil',['#1f9d3a','#f7d117','#1f3c99']],ARG:['Argentine',['#75aadb','#ffffff','#75aadb']],POR:['Portugal',['#046a38','#da291c','#da291c']],EGY:['Égypte',['#ce1126','#ffffff','#000000']],ENG:['Angleterre',['#ffffff','#cf142b','#ffffff']],GEO:['Géorgie',['#ffffff','#e8112d','#ffffff']],POL:['Pologne',['#ffffff','#ffffff','#dc143c']],NGA:['Nigeria',['#008751','#ffffff','#008751']],BEL:['Belgique',['#000000','#fdda24','#ef3340']],GER:['Allemagne',['#000000','#dd0000','#ffce00']],URU:['Uruguay',['#ffffff','#0038a8','#ffffff']],CRO:['Croatie',['#ff0000','#ffffff','#171796']],NED:['Pays-Bas',['#ae1c28','#ffffff','#21468b']],MAR:['Maroc',['#c1272d','#006233','#c1272d']],CAN:['Canada',['#d52b1e','#ffffff','#d52b1e']],ITA:['Italie',['#009246','#ffffff','#ce2b37']],KOR:['Corée du Sud',['#ffffff','#cd2e3a','#0047a0']],SWE:['Suède',['#006aa7','#fecc00','#006aa7']],ALG:['Algérie',['#006233','#ffffff','#d21034']],SEN:['Sénégal',['#1f9d3a','#f7d117','#e1262d']]};
@@ -41,12 +58,9 @@ for(const [nom,poste,c,ovr] of STARS){const f=FL[c];P.push({id:'s'+String(++sk).
 let ik=0;
 for(const [nom,poste,c,ovr] of ICONES){const f=FL[c];P.push({id:'i'+String(++ik).padStart(2,'0'),nom,poste,ovr,rar:'legende',star:1,icone:1,pays:f[0],flag:f[1],club:'Icône · '+f[0],coul:f[1][0]==='#ffffff'?f[1][1]:f[1][0],st:statsFor(poste,ovr),num:int(2,30)})}
 P.sort((a,b)=>b.ovr-a.ovr);
-/* silhouette dessinée pour les vrais joueurs : pas de portrait */
-function sil(p,size=92){return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true"><circle cx="50" cy="38" r="17" fill="rgba(0,0,0,.28)"/><path d="M16 100 Q18 64 50 62 Q82 64 84 100Z" fill="${p.coul}" stroke="rgba(0,0,0,.25)" stroke-width="2"/><text x="50" y="92" text-anchor="middle" font-size="18" font-weight="700" fill="${p.coul==='#ffffff'||p.coul==='#fdda24'||p.coul==='#f7d117'?'#111':'#fff'}">${p.num}</text></svg>`}
-
 /* ---- clubs rivaux inventés : écusson, couleurs, stade, effectif ---- */
 const ADVX=[
- ['Les Tortues Rapides',56,'🐢','#2f9e44','#ffd43b','Stade de la Mare'],['US Escargots',59,'🐌','#a9743a','#f1e3c8','Parc des Limaces'],['FC Pingouins',62,'🐧','#1c1c1c','#ffffff','Arena Banquise'],['Les Castors Têtus',65,'🦫','#8a4b20','#4dabf7','Stade du Barrage'],['Racing Hiboux',68,'🦉','#5f3dc4','#fab005','Stade de Minuit'],['AS Loups Gris',71,'🐺','#495057','#ced4da','Forêt Arena'],['Olympique Faucons',74,'🦅','#c92a2a','#ffffff','Stade des Falaises'],['Les Requins Bleus',77,'🦈','#1864ab','#74c0fc','Stade de l’Océan'],['Dynamo Tigres',80,'🐯','#f76707','#111111','Jungle Stadium'],['Les Dragons d’Or',83,'🐉','#b8860b','#c92a2a','Volcan Arena'],['Titans FC',86,'🗿','#343a40','#e64980','Stade Olympe'],['Les Invincibles',90,'🦁','#7b2ff7','#ffd700','Stade des Étoiles']];
+ ['Les Tortues Rapides',56,'tortue','#2f9e44','#ffd43b','Stade de la Mare'],['US Escargots',59,'escargot','#a9743a','#f1e3c8','Parc des Limaces'],['FC Pingouins',62,'pingouin','#1c1c1c','#ffffff','Arena Banquise'],['Les Castors Têtus',65,'castor','#8a4b20','#4dabf7','Stade du Barrage'],['Racing Hiboux',68,'hibou','#5f3dc4','#fab005','Stade de Minuit'],['AS Loups Gris',71,'loup','#495057','#ced4da','Forêt Arena'],['Olympique Faucons',74,'faucon','#c92a2a','#ffffff','Stade des Falaises'],['Les Requins Bleus',77,'requin','#1864ab','#74c0fc','Stade de l’Océan'],['Dynamo Tigres',80,'tigre','#f76707','#111111','Jungle Stadium'],['Les Dragons d’Or',83,'dragon','#b8860b','#c92a2a','Volcan Arena'],['Titans FC',86,'titan','#343a40','#e64980','Stade Olympe'],['Les Invincibles',90,'lion','#7b2ff7','#ffd700','Stade des Étoiles']];
 const SL=['GB','DEF','DEF','DEF','DEF','MIL','MIL','MIL','ATT','ATT','ATT'];
 const used2=new Set(P.map(p=>p.nom));
 const ADVC=ADVX.map(([nom,o,ic,c1,c2,stade],ai)=>{
@@ -55,25 +69,25 @@ const ADVC=ADVX.map(([nom,o,ic,c1,c2,stade],ai)=>{
   return {nom,ovr:o,ic,c1,c2,stade,roster,capitaine:roster[10].nom};
 });
 const ADV=ADVC.map(a=>[a.nom,a.ovr]);
-function crest(c1,c2,txt,size=56){return `<svg viewBox="0 0 60 70" width="${size}" height="${Math.round(size*70/60)}" aria-hidden="true"><path d="M30 2 L56 10 V34 C56 52 44 62 30 68 C16 62 4 52 4 34 V10Z" fill="${c1}" stroke="${c2}" stroke-width="4"/><path d="M4 30 H56" stroke="${c2}" stroke-width="5" opacity=".9"/><text x="30" y="${/^\p{Extended_Pictographic}/u.test(txt)?47:44}" text-anchor="middle" font-size="${/^\p{Extended_Pictographic}/u.test(txt)?24:18}" font-weight="800" fill="${c2}" font-family="system-ui,sans-serif">${esc(txt)}</text></svg>`}
-/* terrain vertical avec les joueurs en 4-3-3 */
-const POS433=[[50,124],[13,98],[37,103],[63,103],[87,98],[22,70],[50,76],[78,70],[18,40],[50,32],[82,40]];
+let nc=0;
+function crest(c1,c2,txt,size=56){
+  const e=CE2.EMB[txt],id='ec'+(++nc),D='M50 3 C62 11 78 14 94 13 V58 C94 86 74 104 50 115 C26 104 6 86 6 58 V13 C22 14 38 11 50 3Z';
+  return `<svg viewBox="0 0 100 118" width="${size}" height="${Math.round(size*1.18)}" aria-hidden="true" style="flex:none"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".34"/></linearGradient><clipPath id="${id}c"><path d="${D}"/></clipPath></defs>
+  <path d="${D}" fill="${c1}"/><g clip-path="url(#${id}c)"><path d="M50 0H100V118H50Z" fill="#000" opacity=".13"/><path d="${D}" fill="url(#${id})"/></g><path d="${D}" fill="none" stroke="${c2}" stroke-width="6"/><path d="${D}" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="1.6"/>
+  ${e?`<g transform="translate(19 25) scale(.121)" fill="${c2}">${e}</g>`:`<text x="50" y="${txt.length>2?71:74}" text-anchor="middle" font-size="${txt.length>2?40:50}" font-weight="900" fill="${c2}" font-family="'Sofia Sans Extra Condensed','Arial Narrow',sans-serif">${esc(txt)}</text>`}</svg>`}
+/* terrain en perspective avec les joueurs en 4-3-3 */
+const POS433=[[50,97],[13,79],[37,83],[63,83],[87,79],[21,56],[50,61],[79,56],[19,30],[50,24],[81,30]];
 function pitch(players,opt={}){
-  const c1=opt.c1||'#1d4ed8',c2=opt.c2||'#ffffff';const dark=c=>['#ffffff','#ffd43b','#f1e3c8','#ced4da','#74c0fc','#ffd700','#fab005','#fdda24','#f7d117'].includes(c);
-  const tok=(p,i)=>{const [x,y]=POS433[i];if(!p)return `<g><circle cx="${x}" cy="${y}" r="6" fill="rgba(255,255,255,.25)" stroke="#fff" stroke-dasharray="2 2" stroke-width=".8"/><text x="${x}" y="${y+2}" text-anchor="middle" font-size="5" fill="#fff">${SL[i]}</text></g>`;
-    const nm=p.nom.split(' ').slice(-1)[0];
-    return `<g><circle cx="${x}" cy="${y}" r="6.4" fill="${i===0?c2:c1}" stroke="${i===0?c1:c2}" stroke-width="1.4"/><text x="${x}" y="${y+2.1}" text-anchor="middle" font-size="5.6" font-weight="800" fill="${dark(i===0?c2:c1)?'#111':'#fff'}">${p.ovr}</text><rect x="${x-12}" y="${y+7.6}" width="24" height="7" rx="3.5" fill="rgba(0,0,0,.55)"/><text x="${x}" y="${y+12.8}" text-anchor="middle" font-size="4.6" fill="#fff">${esc(nm.length>11?nm.slice(0,10)+'.':nm)}</text></g>`};
-  return `<svg class="pitchsvg" viewBox="0 0 100 140" role="img" aria-label="${esc(opt.label||'Terrain')}"><defs><pattern id="gz" width="100" height="20" patternUnits="userSpaceOnUse"><rect width="100" height="10" fill="#2f9e44"/><rect y="10" width="100" height="10" fill="#37b24d"/></pattern></defs><rect width="100" height="140" fill="url(#gz)" rx="4"/><g fill="none" stroke="rgba(255,255,255,.85)" stroke-width=".7"><rect x="4" y="4" width="92" height="132"/><line x1="4" y1="70" x2="96" y2="70"/><circle cx="50" cy="70" r="11"/><rect x="24" y="4" width="52" height="20"/><rect x="37" y="4" width="26" height="8"/><rect x="24" y="116" width="52" height="20"/><rect x="37" y="128" width="26" height="8"/><path d="M41 24 A10 10 0 0 0 59 24"/><path d="M41 116 A10 10 0 0 1 59 116"/><rect x="44" y="1.5" width="12" height="2.5"/><rect x="44" y="136" width="12" height="2.5"/></g><circle cx="50" cy="70" r=".9" fill="#fff"/>${players.map(tok).join('')}</svg>`;
+  return `<div class="p3" role="img" aria-label="${esc(opt.label||'Terrain')} : ${players.map((p,i)=>p?esc(p.nom):SL[i]+' libre').join(', ')}"><div class="sol"><svg viewBox="0 0 100 128" preserveAspectRatio="none" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width=".7"><rect x="3" y="3" width="94" height="122"/><path d="M3 64H97M24 3V22H76V3M37 3V11H63V3M24 125V106H76V125M37 125V117H63V125M41 22A10 9 0 0 0 59 22M41 106A10 9 0 0 1 59 106"/><circle cx="50" cy="64" r="11"/></svg>
+  ${players.map((p,i)=>{const [x,y]=POS433[i];return `<div class="jo${p?'':' vide'}" style="left:${x}%;top:${y}%">${p?joueur({...p,id:p.id+'t'+(opt.c1||''),coul:i===0?'#3a4048':opt.c1||p.coul})+`<span>${esc(p.nom.split(' ').slice(-1)[0])} ${p.ovr}</span>`:`<span>${SL[i]}</span>`}</div>`}).join('')}</div></div>`;
 }
-
 function card(p,opt={}){
-  const L=['VIT','TIR','PAS','DRI','DEF','PHY'];const lab=opt.labels||{};
-  return `<div class="fcard r-${p.rar}${p.star&&!opt.locked?(p.icone?' icone':' star'):''}${opt.small?' sm':''}${opt.locked?' locked':''}" ${opt.attr||''}>
-   <div class="fc-top"><div class="fc-ovr">${opt.locked?'?':p.ovr}<small>${esc(p.poste)}</small></div>${opt.locked?'':flag(p.flag)}</div>
-   <div class="fc-face">${opt.locked?'<span style="font-size:48px;opacity:.5">?</span>':(opt.faceHTML||(p.star?sil(p):face(p)))}</div>
-   <div class="fc-name">${opt.locked?'???':esc(p.nom)}</div>
-   ${opt.small||opt.locked?'':`<div class="fc-stats">${L.map(s=>`<span><b>${p.st[s]}</b> ${esc(lab[s]||s)}</span>`).join('')}</div><div class="fc-club">${esc(p.club||'')}</div>`}
-   <div class="fc-rar">${p.icone&&!opt.locked?'Icône':p.star&&!opt.locked?'★ Star':RARL[p.rar]}</div></div>`;
+  const L=['VIT','TIR','PAS','DRI','DEF','PHY'];const lab=opt.labels||{};const k=opt.locked;const long=Object.keys(lab).length>0;
+  return `<div class="fcard r-${p.rar}${p.star&&!k?(p.icone?' icone':' star'):''}${opt.small?' sm':''}${long?' lab':''}${k?' locked':''}"><div class="corps">
+   ${k?'<span class="q">?</span>':joueur(p)}
+   <div class="fc-ovr"><b>${k?'':p.ovr}</b><small>${esc(p.poste)}</small>${k?'':flag(p.flag)}</div>
+   <div class="bas"><div class="fc-name">${k?RARL[p.rar]:esc(p.nom)}</div>
+   ${opt.small||k?'':`<div class="fc-stats">${L.map(s=>`<span><b>${p.st[s]}</b> ${esc(lab[s]||s)}</span>`).join('')}</div>`}${k?'':`<div class="fc-club">${opt.small?(p.icone?'Icône':p.star?'Star':RARL[p.rar]):esc(p.club||'')+' · '+(p.icone?'Icône':p.star?'Star':RARL[p.rar])}</div>`}</div></div></div>`;
 }
-CE2.FOOT={ADVC,crest,pitch,sil,SL,players:P,byId:Object.fromEntries(P.map(p=>[p.id,p])),ADV,RARL,card,face,flag,CLUBS};
+CE2.FOOT={ADVC,crest,pitch,peindre,SL,players:P,byId:Object.fromEntries(P.map(p=>[p.id,p])),ADV,RARL,card,joueur,flag,CLUBS};
 })();

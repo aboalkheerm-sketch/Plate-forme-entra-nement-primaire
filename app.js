@@ -1,7 +1,7 @@
 /* Plateforme CE2, version 2 : cahier de devoirs autocorrigé. */
 (()=>{
 'use strict';
-const R=CE2.R;
+const R=CE2.R,ic=CE2.ic,MO=CE2.MO;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -18,9 +18,11 @@ const pct=(a,b)=>b?Math.round(100*a/b)+' %':'–';
 
 /* ---------- matières ---------- */
 const MATS=[
- {id:'FR',c:'#e8590c',nom:'Français',ic:'📖'},{id:'MA',c:'#1c7ed6',nom:'Maths',ic:'🔢'},{id:'QLM',c:'#2f9e44',nom:'Questionner le monde',ic:'🔬'},
- {id:'HG',c:'#9c36b5',nom:'Histoire et géographie (CM1)',ic:'🏰'},{id:'EMC',c:'#e64980',nom:'Vivre ensemble (EMC)',ic:'🤝'},{id:'LV',c:'#0c8599',nom:'Langue vivante',ic:'🌍'},{id:'ART',c:'#f08c00',nom:'Arts plastiques',ic:'🎨'},
- {id:'MUS',c:'#7048e8',nom:'Musique',ic:'🎵'},{id:'EPS',c:'#d6336c',nom:'Sport (EPS)',ic:'🏃'},{id:'EVAR',c:'#c2255c',nom:'Vie affective et relations',ic:'💬'},{id:'TRANS',c:'#495057',nom:'Méthodes de travail',ic:'✏️'}];
+ {id:'FR',c:'#b8450b',nom:'Français'},{id:'MA',c:'#1a62b0',nom:'Maths'},{id:'QLM',c:'#1f7540',nom:'Questionner le monde'},
+ {id:'HG',c:'#77379a',nom:'Histoire et géographie (CM1)'},{id:'EMC',c:'#3b587c',nom:'Vivre ensemble (EMC)'},{id:'LV',c:'#0a6d80',nom:'Langue vivante'},{id:'ART',c:'#8d5f00',nom:'Arts plastiques'},
+ {id:'MUS',c:'#5638b8',nom:'Musique'},{id:'EPS',c:'#a8261c',nom:'Sport (EPS)'},{id:'EVAR',c:'#7c2350',nom:'Vie affective et relations'},{id:'TRANS',c:'#4b5a67',nom:'Méthodes de travail'}].map(m=>({...m,ic:ic(m.id)}));
+/* objet 3D de chaque matière */
+const obj=(id,cl)=>`<img class="ob${cl?' '+cl:''}" src="img/${id.toLowerCase()}.webp" alt="" width="480" height="480">`;
 const MAT=Object.fromEntries(MATS.map(m=>[m.id,m]));
 const LVL=['','Découverte','Entraînement','Expert','Défi'];
 const TH=Object.fromEntries(CE2.themes.map(t=>[t.id,t]));
@@ -309,14 +311,31 @@ function renderBanner(){
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',3500)}
 function render(){
   const app=$('#app');
+  const cle=[S.view,S.kid,S.kid==='mat'?S.mat:'',S.view==='adult'?S.tab:'',S.kid==='club'?S.ctab||'':'',S.kid==='adv'?S.advI:'',S.kid==='run'&&S.run?S.run.id+S.run.i:''].join('|');
+  const neuf=cle!==S.cle,av=MO.avant();
   const openK=new Set([...document.querySelectorAll('details[data-k]')].filter(d=>d.open).map(d=>d.dataset.k));const sy=scrollY;
-  if(!S.mode||!ready()){app.innerHTML='<p style="padding:40px;text-align:center">Chargement des données…</p>';return}
+  if(!S.mode||!ready()){app.innerHTML='<div class="attente"><i class="bl roule" style="width:84px"></i><span>Chargement des données…</span></div>';return}
+  S.cle=cle;maillot();
   if(S.view==='kid')app.innerHTML=kidView();
   else if(S.view==='gate')app.innerHTML=gateView();
   else app.innerHTML=adultView();
   document.body.className=S.view==='kid'?'kidbody':'';
+  if(S.view==='kid')MO.decor({home:'home',club:'club',adv:'club',pack:'club',end:'club'}[S.kid]||'gazon');else MO.decor('');
   if(openK.size){document.querySelectorAll('details[data-k]').forEach(d=>{if(openK.has(d.dataset.k))d.open=true});scrollTo(0,sy)}
+  F.peindre();
+  typo(app);
   afterRender();
+  for(const n of document.querySelectorAll('.ctabs,.tabs')){const o=n.querySelector('.on');if(o)n.scrollLeft=o.offsetLeft-(n.clientWidth-o.offsetWidth)/2}
+  MO.apres(av,neuf);
+}
+/* typographie française : pas de « : », « ! » ou « ? » rejeté seul en début de ligne */
+function typo(el){const w=document.createTreeWalker(el,4);let n;while(n=w.nextNode()){const t=n.nodeValue;if(!/ [:;!?»%]|« /.test(t)||n.parentNode.tagName==='TEXTAREA')continue;n.nodeValue=t.replace(/ (?=[:;!?»%])/g,'\u00a0').replace(/« /g,'«\u00a0')}}
+/* la couleur du maillot de l’enfant habille toute l’application */
+const lumi=h=>{const v=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2]};
+function maillot(){
+  const c=club().me.coul;if(S.coul===c||!/^#[0-9a-f]{6}$/i.test(c))return;S.coul=c;let t=c;
+  while((1.05)/(lumi(t)+.05)<5.2)t='#'+[1,3,5].map(i=>Math.floor(parseInt(t.slice(i,i+2),16)*.92).toString(16).padStart(2,'0')).join('');
+  const st=document.documentElement.style;st.setProperty('--club',c);st.setProperty('--club-ink',1.05/(lumi(c)+.05)>=4.5?'#ffffff':'#1a1703');st.setProperty('--club-txt',t);
 }
 function afterRender(){
   const i=$('#ans');if(i&&!S.run?.done)i.focus({preventScroll:true});
@@ -330,7 +349,8 @@ function updGoal(){
 
 /* ===== espace enfant ===== */
 function kidTop(back){
-  return `<div class="kidtop">${back?`<button class="btn" data-a="${back}">← Retour</button>`:'<span class="tag">Mon cahier d’entraînement</span>'}<span class="row" style="gap:6px">${S.kid==='run'?'':hudHTML()}<button class="btn ghost sm" data-a="toAdult">Adulte</button></span></div>`;
+  const c=club();
+  return `<div class="kidtop">${back?`<button class="btn" data-a="${back}">${ic('g')} Retour</button>`:`<button class="monclub" data-a="club" aria-label="Mon club">${myCrest(40)}<span>${esc(c.me.club)}</span></button>`}<span class="row" style="gap:8px;flex-wrap:nowrap">${S.kid==='run'?'':hudHTML()}<button class="btn" data-a="toAdult" aria-label="Espace adulte">${ic('adulte')}<span class="lib">Adulte</span></button></span></div>`;
 }
 function kidView(){
   if(S.kid==='run')return runView();
@@ -344,26 +364,33 @@ function kidView(){
   return homeView();
 }
 function homeView(){
-  const m=model();const r=reg();
+  const m=model();const r=reg();const c=club();const adv=F.ADVC[c.opp];
   const E=CE2.themes.filter(t=>t.gen&&ecoleOf(t.id)==='en_cours'&&hasEx(t));
   const nd=m.due.filter(d=>TH[d.theme]&&hasEx(TH[d.theme])).length;
-  const hot=new Set(E.map(t=>t.mat));
-  return `${kidTop()}<main class="kidmain">
-  <section class="hero"><h1>Bonjour${r.pseudo?' '+esc(r.pseudo):''} !</h1>
-   <p style="font-size:20px;margin:10px 0 0">Pas de devoirs ? On s’entraîne quand même !</p>
-   <div class="goal"><i id="goalbar" style="width:0"></i></div><div id="goaltxt" class="small" style="margin-top:6px"></div>
-   <div class="row" style="margin-top:18px"><button class="btn sun big" data-a="mix">▶ Mélange du jour</button>${pdjDoneToday()?'<button class="btn big" style="background:transparent;color:#fff;border-color:#fff" data-a="pdjBonus">✍️ Phrase du jour ✓ (bonus)</button>':'<button class="btn sun big" data-a="pdj">✍️ Phrase du jour</button>'}<button class="btn big" style="background:transparent;color:#fff;border-color:#fff" data-a="atelier">📝 Atelier d’écriture</button><button class="btn big" style="background:transparent;color:#fff;border-color:#fff" data-a="evalSetup">🎯 Préparer une évaluation</button>${nd?`<button class="btn big" style="background:transparent;color:#fff;border-color:#fff" data-a="revs">🔁 Mes révisions (${nd})</button>`:''}</div>
+  const hot={};for(const t of E)hot[t.mat]=(hot[t.mat]||0)+1;
+  const pd=pdjDoneToday();
+  return `${kidTop()}<section class="stade"><h1 data-in="g">Bonjour${r.pseudo?' '+esc(r.pseudo):''} !</h1>
+   <p class="sous" data-in="g">Pas de devoirs ? On s’entraîne quand même !</p>
+   <div data-in="g"><button class="btn sun big" data-a="mix">${ic('jouer')} Mélange du jour</button></div>
+   <button class="affiche" data-in="g" data-a="advView" data-id="${c.opp}"><span class="vs">${myCrest(46)}${advCrest(adv,46)}</span><span><b>${esc(c.me.club)} – ${esc(adv.nom)}</b><small>Ton prochain match. Une série de ${SERIE} questions pour le jouer.</small></span></button>
+   <div class="jauge" data-in="g"><div class="goal"><i id="goalbar" data-w style="width:0"></i></div><div id="goaltxt" class="small"></div></div>
   </section>
-  ${E.length?`<div class="sec">📌 Au programme en ce moment</div><div class="row">${E.slice(0,10).map(t=>`<button class="chipb" data-a="theme" data-id="${t.id}">${MAT[t.mat].ic} ${esc(t.titre)}</button>`).join('')}</div>`:''}
-  <div class="sec">Choisis une matière</div>
-  <div class="mats">${MATS.map(x=>`<button class="mat${hot.has(x.id)?' hot':''}" style="--mc:${x.c}" data-a="mat" data-id="${x.id}"><span class="ic">${x.ic}</span>${esc(x.id==='LV'&&lvOk()?lvOk():x.nom)}<small>${matSub(x.id)}</small></button>`).join('')}</div>
-  </main>`;
+  <main class="nappe"><nav class="banc" aria-label="Entraînements">
+   <button data-a="${pd?'pdjBonus':'pdj'}">${ic(pd?'ok':'stylo')}<span><b>Phrase du jour</b><small>${pd?'Faite aujourd’hui. En refaire une en bonus':'Une phrase à étudier'}</small></span></button>
+   <button data-a="atelier">${ic('atelier')}<span><b>Atelier d’écriture</b><small>Écris, puis fais corriger ton texte</small></span></button>
+   <button data-a="evalSetup">${ic('eval')}<span><b>Préparer une évaluation</b><small>Choisis tes thèmes, avec une note sur 20</small></span></button>
+   ${nd?`<button data-a="revs">${ic('rev')}<span><b>Mes révisions (${nd})</b><small>Les questions à retravailler aujourd’hui</small></span></button>`:''}</nav>
+  <div class="wrap">
+  ${E.length?`<h2 class="sec">Au programme en ce moment</h2><div class="progr">${E.slice(0,10).map(t=>`<button class="chipb" data-a="theme" data-id="${t.id}">${MAT[t.mat].ic} ${esc(t.titre)}</button>`).join('')}</div>`:''}
+  <h2 class="sec">Choisis une matière</h2>
+  <div class="mats">${MATS.map((x,i)=>`<button class="mat${i<2?' gd':''}" style="--mc:${x.c}" data-a="mat" data-id="${x.id}"><span class="nm">${esc(x.id==='LV'&&lvOk()?lvOk():x.nom)}</span><small>${matSub(x.id)}</small>${hot[x.id]?`<span class="hot">${hot[x.id]} en cours à l’école</span>`:''}${obj(x.id).replace('<img','<img data-fl="ob-'+x.id+'"')}</button>`).join('')}</div>
+  </div></main>`;
 }
 function matSub(id){
   const ts=themesOf(id);const ex=ts.filter(hasEx).length;const mi=ts.filter(t=>t.missions).length;
   const e=ts.filter(t=>ecoleOf(t.id)==='en_cours').length;
   if(id==='LV'&&!lvOk())return 'Langue à choisir par un adulte';
-  return (e?`${e} en cours à l’école · `:'')+(ex?`${ex} thème${ex>1?'s':''} d’exercices`:'Missions à faire avec un adulte');
+  return (ex?`${ex} thème${ex>1?'s':''} d’exercices`:'Missions à faire avec un adulte');
 }
 const lvDots=id=>{const s=model().th[id];const l=s?s.lvl:0;return `<span class="lv" title="Niveau ${l||1} sur 4">${[1,2,3,4].map(i=>`<i class="${s&&i<=l?(s.acquis?'max':'on'):''}"></i>`).join('')}</span>`};
 function matView(){
@@ -372,26 +399,27 @@ function matView(){
   const ex=ts.filter(t=>t.gen).sort((a,b)=>order[ecoleOf(a.id)]-order[ecoleOf(b.id)]||(model().th[b.id]?1:0)-(model().th[a.id]?1:0));
   const mis=ts.filter(t=>t.missions);
   const lvMissing=id==='LV'&&!lvOk();
-  return `${kidTop('home')}<main class="kidmain">
-  <section class="hero mhero" style="--mc:${x.c}"><h1>${x.ic} ${esc(id==='LV'&&lvOk()?lvOk():x.nom)}</h1>
-  ${ex.length&&!lvMissing?`<div class="row" style="margin-top:16px"><button class="btn sun big" data-a="matRun" data-id="${id}">▶ S’entraîner (${SERIE} questions)</button>${id==='FR'?'<button class="btn big" style="background:transparent;color:#fff;border-color:#fff" data-a="pdj">✍️ Phrase du jour</button><button class="btn big" style="background:transparent;color:#fff;border-color:#fff" data-a="atelier">📝 Atelier d’écriture</button>':''}</div>`:''}
-  ${lvMissing?'<p style="font-size:18px">Demande à un adulte de choisir ta langue dans l’espace adulte.</p>':''}</section>
-  ${ex.length?`<div class="sec">Les thèmes</div><div class="themes">${ex.map(t=>themeCard(t,lvMissing)).join('')}</div>`:''}
-  ${mis.length?`<div class="sec">⭐ Bonus : missions hors écran</div><p class="mut" style="margin:0">Facultatif. Fais la mission, puis appuie sur « Je l’ai fait ». Un adulte pourra la valider plus tard.</p>${mis.map(missionBlock).join('')}`:''}
-  </main>`;
+  return `<div class="surmc" style="--mc:${x.c}">${kidTop('home')}</div>
+  <section class="mhero" style="--mc:${x.c}"><div class="wrap"><h1 data-in="g">${esc(id==='LV'&&lvOk()?lvOk():x.nom)}</h1>
+  ${ex.length&&!lvMissing?`<div class="row" data-in="g"><button class="btn sun big" data-a="matRun" data-id="${id}">${ic('jouer')} S’entraîner (${SERIE} questions)</button>${id==='FR'?`<button class="btn verre big" data-a="pdj">${ic('stylo')} Phrase du jour</button><button class="btn verre big" data-a="atelier">${ic('atelier')} Atelier d’écriture</button>`:''}</div>`:''}
+  ${lvMissing?'<p style="font-size:19px;margin:0">Demande à un adulte de choisir ta langue dans l’espace adulte.</p>':''}
+  ${obj(id).replace('<img','<img data-fl="ob-'+id+'"')}</div></section>
+  <main class="nappe"><div class="wrap">${ex.length?`<h2 class="sec">Les thèmes</h2><div class="themes">${ex.map(t=>themeCard(t,lvMissing)).join('')}</div>`:''}
+  ${mis.length?`<h2 class="sec">Bonus : missions hors écran</h2><p class="mut" style="margin:0">Facultatif. Fais la mission, puis appuie sur « Je l’ai fait ». Un adulte pourra la valider plus tard.</p>${mis.map(missionBlock).join('')}`:''}
+  </div></main>`;
 }
 function themeCard(t,dis){
   const s=model().th[t.id];const e=ecoleOf(t.id);const pv=pasVu()[t.id];
-  return `<div class="theme${e==='en_cours'?' cours':''}"><div class="row" style="justify-content:space-between"><h3>${esc(t.titre)}</h3>${lvDots(t.id)}</div>
-  <div class="row small">${t.cm1?'<span class="badge b-av">CM1</span>':''}${e==='en_cours'?'<span class="badge b-cours">En ce moment</span>':e==='vu'?'<span class="badge b-vu">Déjà vu en classe</span>':''}${s?.acquis?'<span class="badge b-acq">Acquis ✓</span>':''}${pv?'<span class="badge b-mut">🙋 Pas encore vu</span>':''}<span class="mut">${s?LVL[s.lvl]:'Pas encore commencé'}</span></div>
-  <div class="row"><button class="btn sm" data-a="cours" data-id="${t.id}">📘 Cours</button>${dis?'':`<button class="btn sm p" data-a="theme" data-id="${t.id}">S’entraîner</button>`}${pv?`<button class="btn sm ghost" data-a="pvClear" data-id="${t.id}">Je l’ai vu en classe</button>`:''}</div></div>`;
+  return `<div class="theme${e==='en_cours'?' cours':''}" data-in><div class="row" style="justify-content:space-between"><h3>${esc(t.titre)}</h3>${lvDots(t.id)}</div>
+  <div class="row small">${t.cm1?'<span class="badge b-av">CM1</span>':''}${e==='en_cours'?'<span class="badge b-cours">En ce moment</span>':e==='vu'?'<span class="badge b-vu">Déjà vu en classe</span>':''}${s?.acquis?`<span class="badge b-acq">${ic('ok')} Acquis</span>`:''}${pv?'<span class="badge b-mut">Pas encore vu</span>':''}<span class="mut">${s?LVL[s.lvl]:'Pas encore commencé'}</span></div>
+  <div class="row"><button class="btn sm" data-a="cours" data-id="${t.id}">${ic('cours')} Cours</button>${dis?'':`<button class="btn sm p" data-a="theme" data-id="${t.id}">S’entraîner</button>`}${pv?`<button class="btn sm ghost" data-a="pvClear" data-id="${t.id}">Je l’ai vu en classe</button>`:''}</div></div>`;
 }
 function missionBlock(t){
   const done=model().missions.filter(r=>r.theme===t.id);
   const L=[1,2,3,4].filter(l=>t.missions[l]&&t.missions[l].length);
-  return `<div class="kidcard" style="padding:18px"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(t.titre)}</h3><button class="btn sm" data-a="cours" data-id="${t.id}">📘 Cours</button></div>
+  return `<div class="kidcard" style="padding:18px"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(t.titre)}</h3><button class="btn sm" data-a="cours" data-id="${t.id}">${ic('cours')} Cours</button></div>
   ${L.map(l=>t.missions[l].map((txt,i)=>{const mid=t.id+'-'+l+'-'+i;const r=done.filter(d=>d.mid===mid).sort((a,b)=>a.date<b.date?1:-1)[0];
-   const st=!r?'':r.statut==='a_valider'?'<span class="badge b-av">En attente de l’adulte</span>':r.statut==='valide'?'<span class="badge b-acq">Réussie ✓</span>':'<span class="badge b-cours">À refaire</span>';
+   const st=!r?'':r.statut==='a_valider'?'<span class="badge b-av">En attente de l’adulte</span>':r.statut==='valide'?`<span class="badge b-acq">${ic('ok')} Réussie</span>`:'<span class="badge b-cours">À refaire</span>';
    return `<div class="miss"><div class="grow" style="min-width:min(100%,260px)"><span class="tag" style="font-size:15px">${LVL[l]}</span><div style="font-size:18px">${esc(txt)}</div>${st}</div>${r&&r.statut!=='a_refaire'?'':`<button class="btn sm" data-a="missionDone" data-id="${mid}">Je l’ai fait</button>`}</div>`}).join('')).join('')}</div>`;
 }
 
@@ -399,7 +427,7 @@ function missionBlock(t){
 function startRun(opt,label){
   const items=buildSeries(opt);
   if(!items.length){toast(opt.revOnly?'Aucune révision pour aujourd’hui.':'Pas d’exercice disponible ici.');return}
-  S.run={id:uid(),label,opt,items,xp0:club().xp,lvl0:club().lvl,avoid:new Set(items.map(x=>x.q.q+(x.q.texte||'')+(x.q.svg||'')+(x.q.pre||'')+(x.q.html||''))),i:0,res:[],levels0:Object.fromEntries([...new Set(items.map(x=>x.theme))].map(id=>[id,lvlOf(id)])),curMat:TH[items[0].theme].mat};
+  MO.charge();S.run={id:uid(),label,opt,items,xp0:club().xp,lvl0:club().lvl,avoid:new Set(items.map(x=>x.q.q+(x.q.texte||'')+(x.q.svg||'')+(x.q.pre||'')+(x.q.html||''))),i:0,res:[],levels0:Object.fromEntries([...new Set(items.map(x=>x.theme))].map(id=>[id,lvlOf(id)])),curMat:TH[items[0].theme].mat};
   newQ();S.kid='run';render();scrollTo(0,0);
 }
 function freshen(it,r){
@@ -412,21 +440,21 @@ function freshen(it,r){
 function newQ(){const r=S.run;r.sts=r.sts||[];if(r.sts[r.i]){r.st=r.sts[r.i];r.curMat=TH[r.items[r.i].theme].mat;return}const it=r.items[r.i];if(r.i>0)freshen(it,r);r.curMat=TH[it.theme].mat;r.st=r.sts[r.i]={essais:0,indice:false,done:false,ok:null,picked:[],fb:null,showHint:false,sel:null,ordShuf:it.q.t==='ord'?shufNot(it.q.items):null,chShuf:it.q.t==='qcm'?(it.q.keep?it.q.ch.slice():R.shuf(it.q.ch)):null}}
 /* prochaine question sans réponse après la question en cours (en revenant au début si besoin) */
 function nextOpen(r){const n=r.items.length;for(let k=1;k<n;k++){const j=(r.i+k)%n;if(r.res[j]===undefined)return j}return -1}
-function goNext(r){const j=nextOpen(r);if(j<0){flushTime();saveFin(r);S.kid='end';render();scrollTo(0,0)}else{if(j<r.i&&r.i+1<r.items.length)toast('On revient aux questions que tu as passées.');r.i=j;newQ();render();scrollTo(0,0)}}
+function goNext(r){const j=nextOpen(r);if(j<0){flushTime();saveFin(r);S.kid='end';render();scrollTo(0,0);if(r.fin&&(r.fin.parfait||r.fin.match&&r.fin.match.win||r.fin.note>=17))MO.confettis([club().me.coul,'#ffffff','#ffd42e'])}else{if(j<r.i&&r.i+1<r.items.length)toast('On revient aux questions que tu as passées.');r.i=j;newQ();render();scrollTo(0,0)}}
 function shufNot(a){for(let i=0;i<10;i++){const s=R.shuf(a);if(JSON.stringify(s)!==JSON.stringify(a))return s}return a.slice().reverse()}
 function runView(){
   const r=S.run;const it=r.items[r.i];const q=it.q;const st=r.st;const t=TH[it.theme];
-  const dots=r.items.map((x,i)=>`<button class="dot ${r.res[i]!==undefined?(r.res[i]===null?'skip':r.res[i]===1?'ok':r.res[i]>0?'mid':'ko'):''}${i===r.i?' cur':''}" data-a="goQ" data-i="${i}" aria-label="Question ${i+1}"></button>`).join('');
+  const dots=r.items.map((x,i)=>`<button data-qi="${i}" class="dot ${r.res[i]!==undefined?(r.res[i]===null?'skip':r.res[i]===1?'ok':r.res[i]>0?'mid':'ko'):''}${i===r.i?' cur':''}" data-a="goQ" data-i="${i}" aria-label="Question ${i+1}"></button>`).join('');
   const tagCls=it.defi?'tag defi':'tag';
-  const tagTxt=it.cadre==='revision'?'🔁 Révision':it.defi?'⭐ Défi':LVL[it.niveau];
+  const tagTxt=it.cadre==='revision'?ic('rev')+' Révision':it.defi?ic('etoile')+' Défi':LVL[it.niveau];
   let body='';
   if(q.texte)body+=`<div class="texte">${q.titreTexte?`<b>${esc(q.titreTexte)}</b><br>`:''}${esc(q.texte)}</div>`;
   body+=`<div class="consigne">${esc(q.q)}</div>`;
   if(q.svg)body+=`<div class="fig">${q.svg}</div>`;
   if(q.pre)body+=`<pre class="op">${esc(q.pre)}</pre>`;
   if(q.html)body+=`<div class="qhtml scroll">${q.html}</div>`;
-  if((q.say&&!q.sayAfter)||q.t==='dict')body+=`<p><button class="btn" data-a="say">🔊 Écouter</button></p>`;
-  if(r.opt.eval&&st.done){body+=`${st.fb||''}${st.corr?corrHTML(r,it,t,st):''}<div class="row" style="margin-top:18px"><button class="btn sun big" data-a="next" id="nextb">${nextOpen(r)>=0?'Question suivante →':'Rendre ma copie'}</button></div><div class="qnav"><button class="btn sm" data-a="prevQ" ${r.i>0?'':'disabled'}>← Précédente</button></div>`;return evalWrap(r,it,t,body)}
+  if((q.say&&!q.sayAfter)||q.t==='dict')body+=`<p><button class="btn" data-a="say">${ic('son')} Écouter</button></p>`;
+  if(r.opt.eval&&st.done){body+=`${st.fb||''}${st.corr?corrHTML(r,it,t,st):''}<div class="row" style="margin-top:18px"><button class="btn sun big" data-a="next" id="nextb">${nextOpen(r)>=0?'Question suivante '+ic('d'):'Rendre ma copie'}</button></div><div class="qnav"><button class="btn sm" data-a="prevQ" ${r.i>0?'':'disabled'}>${ic('g')} Précédente</button></div>`;return evalWrap(r,it,t,body)}
   const lock=st.done?'disabled':'';
   if(q.t==='qcm'){const long=st.chShuf.some(c=>String(c).length>24);
     body+=`<div class="choices">${st.chShuf.map((c,i)=>{const cls=st.done?(c===(q.ok??q.ch[0])?' good':c===st.sel?' bad':''):(st.sel===c&&st.essais?' bad':'');return `<button class="choice${long?' long':''}${cls}" data-a="pick" data-i="${i}" ${lock}>${esc(c)}</button>`}).join('')}</div>`}
@@ -442,23 +470,29 @@ function runView(){
     const im=(q.num||q.money||(q.n!=null&&!q.a))?'decimal':'text';
     body+=`<form id="fAns" autocomplete="off"><input id="ans" class="answer" inputmode="${im}" autocapitalize="off" spellcheck="false" aria-label="Ta réponse" ${lock} value="${esc(st.val||'')}"><div class="row" style="margin-top:14px">${st.done?'':'<button class="btn p big">Valider</button>'}</div></form>`}
   const pvOk=!st.done&&it.cadre!=='pdj'&&!r.opt.pdj&&!r.opt.eval;
-  if(pvOk&&st.pv)body+=`<div class="pvbox"><h3>🙋 Pas de souci !</h3><p>Si tu ne l’as pas encore appris en classe, c’est normal de ne pas savoir. Voici un petit point pour comprendre, si tu veux :</p><div class="coursbox mini">${miniCours(t)}</div><div class="row" style="margin-top:12px"><button class="btn p" data-a="pvTry">J’essaie quand même</button><button class="btn" data-a="pvSkip">Je passe : je ne l’ai pas encore vu</button><button class="btn ghost" data-a="cours" data-id="${t.id}">📘 Tout le cours</button></div><p class="small mut" style="margin:8px 0 0">Si tu passes, ça ne compte pas comme une erreur, et ce thème ne reviendra pas dans tes séries pendant 3 semaines.</p></div>`;
-  if(!st.done&&q.h&&!st.showHint&&!r.opt.eval)body+=`<p style="margin-top:14px"><button class="btn sm ghost" data-a="hint">💡 Un indice</button></p>`;
-  if(st.showHint&&!st.done)body+=`<div class="fb hint">💡 ${esc(q.h)}</div>`;
-  if(pvOk&&!st.pv)body+=`<p style="margin-top:10px"><button class="btn sm ghost pvb" data-a="pv">🙋 Je n’ai pas encore vu ça à l’école</button></p>`;
+  if(pvOk&&st.pv)body+=`<div class="pvbox"><h3>Pas de souci !</h3><p>Si tu ne l’as pas encore appris en classe, c’est normal de ne pas savoir. Voici un petit point pour comprendre, si tu veux :</p><div class="coursbox mini">${miniCours(t)}</div><div class="row" style="margin-top:12px"><button class="btn p" data-a="pvTry">J’essaie quand même</button><button class="btn" data-a="pvSkip">Je passe : je ne l’ai pas encore vu</button><button class="btn ghost" data-a="cours" data-id="${t.id}">${ic('cours')} Tout le cours</button></div><p class="small mut" style="margin:8px 0 0">Si tu passes, ça ne compte pas comme une erreur, et ce thème ne reviendra pas dans tes séries pendant 3 semaines.</p></div>`;
+  if(!st.done&&q.h&&!st.showHint&&!r.opt.eval)body+=`<p style="margin-top:14px"><button class="btn sm ghost" data-a="hint">${ic('idee')} Un indice</button></p>`;
+  if(st.showHint&&!st.done)body+=`<div class="fb hint">${ic('idee')} ${esc(q.h)}</div>`;
+  if(pvOk&&!st.pv)body+=`<p style="margin-top:10px"><button class="btn sm ghost pvb" data-a="pv">${ic('main')} Je n’ai pas encore vu ça à l’école</button></p>`;
   if(st.fb)body+=st.fb;
   if(st.corr&&st.done)body+=corrHTML(r,it,t,st);
-  if(r.opt.eval){body+=`<div class="qnav"><button class="btn sm" data-a="prevQ" ${r.i>0?'':'disabled'}>← Précédente</button><button class="btn sm" data-a="skipQ">${nextOpen(r)>=0?'Passer pour l’instant →':'Laisser sans réponse et rendre'}</button></div>`;return evalWrap(r,it,t,body)}
+  if(r.opt.eval){body+=`<div class="qnav"><button class="btn sm" data-a="prevQ" ${r.i>0?'':'disabled'}>${ic('g')} Précédente</button><button class="btn sm" data-a="skipQ">${nextOpen(r)>=0?'Passer pour l’instant '+ic('d'):'Laisser sans réponse et rendre'}</button></div>`;return evalWrap(r,it,t,body)}
   if(st.done){
-    if(q.say&&q.sayAfter)body+=`<p><button class="btn" data-a="say">🔊 Écouter le mot</button></p>`;
-    body+=`<div class="row" style="margin-top:18px"><button class="btn sun big" data-a="next" id="nextb">${nextOpen(r)>=0?'Question suivante →':'Voir mon bilan'}</button></div>`;
+    if(q.say&&q.sayAfter)body+=`<p><button class="btn" data-a="say">${ic('son')} Écouter le mot</button></p>`;
+    body+=`<div class="row" style="margin-top:18px"><button class="btn sun big" data-a="next" id="nextb">${nextOpen(r)>=0?'Question suivante '+ic('d'):'Voir mon bilan'}</button></div>`;
   }
-  {const other=nextOpen(r);body+=`<div class="qnav"><button class="btn sm" data-a="prevQ" ${r.i>0?'':'disabled'}>← Précédente</button>${st.done?(r.i+1<r.items.length?`<button class="btn sm" data-a="goQ" data-i="${r.i+1}">Suivante →</button>`:''):`<button class="btn sm" data-a="skipQ">${other>=0?'Passer pour l’instant →':'Passer et terminer'}</button>`}</div>`;
+  {const other=nextOpen(r);body+=`<div class="qnav"><button class="btn sm" data-a="prevQ" ${r.i>0?'':'disabled'}>${ic('g')} Précédente</button>${st.done?(r.i+1<r.items.length?`<button class="btn sm" data-a="goQ" data-i="${r.i+1}">Suivante ${ic('d')}</button>`:''):`<button class="btn sm" data-a="skipQ">${other>=0?'Passer pour l’instant '+ic('d'):'Passer et terminer'}</button>`}</div>`;
   }
   return `${kidTop('quit')}<main class="kidmain">
-  ${(()=>{const ms=matchState(r);return ms?`<div class="score"><span class="sc-t">${myCrest(26)}${esc(club().me.club)}</span><b>${ms.moi} – ${ms.eux}</b><span class="sc-t">${esc(ms.adv)}${advCrest(F.ADVC[club().opp],26)}</span></div>`:''})()}
-  <div class="row" style="justify-content:space-between"><div class="dots">${dots}</div><button class="btn sm" data-a="cours" data-id="${t.id}">📘 Revoir le cours</button></div>
-  <section class="kidcard"><div class="row" style="justify-content:space-between"><span class="${tagCls}">${MAT[t.mat].ic} ${esc(t.titre)}</span><span class="${tagCls}">${tagTxt}</span></div>${body}</section></main>`;
+  ${(()=>{const ms=matchState(r);return ms?tableau(ms):''})()}
+  ${piste(r,dots)}
+  <section class="kidcard question" data-in="carte"><div class="row" style="justify-content:space-between"><span class="${tagCls}">${MAT[t.mat].ic} ${esc(t.titre)}</span><span class="row" style="gap:14px"><span class="${tagCls}">${tagTxt}</span><button class="btn sm" data-a="cours" data-id="${t.id}">${ic('cours')} Revoir le cours</button></span></div>${body}</section></main>`;
+}
+function tableau(ms,xl){const a=F.ADVC.find(x=>x.nom===ms.adv);const z=xl?44:30;return `<div class="tableau${xl?' xl':''}"><span>${esc(club().me.club)}${myCrest(z)}</span><b>${ms.moi} – ${ms.eux}</b><span>${a?advCrest(a,z):''}${esc(ms.adv)}</span></div>`}
+/* la série est un terrain : le ballon avance d’une question à l’autre jusqu’au but */
+function piste(r,dots){
+  return `<div class="piste"><svg viewBox="0 0 1000 78" preserveAspectRatio="none" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2"><path vector-effect="non-scaling-stroke" d="M470 0V78M0 16H50V62H0M1000 8H905V70H1000"/></svg><div class="dots">${dots}<span class="porteur" data-fl="porteur" style="left:${(r.i+.5)/r.items.length*100}%"><i class="bl"></i></span></div>
+  <svg class="but" viewBox="0 0 44 54" fill="none" stroke="#fff"><path stroke-opacity=".6" d="M4 8 40 2M4 17 40 13M4 26 40 24M4 35 40 35M4 46 40 50M13 5V48M22 4V49M31 3V50"/><path stroke-width="3.5" stroke-linecap="round" d="M3 4V50M3 4 40 1V52"/></svg></div>`;
 }
 function answer(rep,shown){
   const r=S.run;const it=r.items[r.i];const q=it.q;const st=r.st;if(st.done)return;
@@ -478,8 +512,9 @@ function answer(rep,shown){
     st.done=true;st.ok=false;st.presque=c.msg&&c.msg.startsWith('Presque')?c.msg:'';
     st.fb='';st.corr=true;explainError(r,r.i);
   }
-  if(st.done){const before=matchState(r);saveAnswer();const after=matchState(r);if(before&&after){if(after.moi>before.moi)st.fb+='<div class="goalfx">⚽ BUT !</div>';else if(after.eux>before.eux)st.fb+='<div class="goalfx bad">L’adversaire marque…</div>'}}
+  if(st.done){const before=matchState(r);saveAnswer();const after=matchState(r);if(before&&after){if(after.moi>before.moi){st.fb+=`<div class="goalfx">${ic('ballon')} BUT !</div>`;st.but=after}else if(after.eux>before.eux)st.fb+='<div class="goalfx bad">L’adversaire marque…</div>'}}
   render();
+  if(st.ok){MO.juste();if(st.but)setTimeout(()=>MO.but({score:tableau(st.but),fin:()=>$('#nextb')?.focus()}),620)}else MO.faux();
   if(st.done)setTimeout(()=>$('#nextb')?.focus(),30);
 }
 function saveAnswer(){
@@ -498,13 +533,13 @@ function corrHTML(r,it,t,st){
   const q=it.q;const ai=st.ai;
   const err=ai&&ai.erreur?esc(ai.erreur):ai===false||!ai?(q.x?esc(q.x):''):'';
   return `<div class="corrbox" aria-live="polite">
-   <div class="ch">${st.presque?'🟠 '+esc(st.presque):'❌ Ce n’est pas encore ça. Pas grave : c’est comme ça qu’on apprend !'}</div>
+   <div class="ch">${st.presque?esc(st.presque):'Ce n’est pas encore ça. Pas grave : c’est comme ça qu’on apprend !'}</div>
    <div class="cstep"><span class="cn">1</span><div><b>Ta réponse</b><div class="cval bad">${esc(shownRep(st))}</div></div></div>
    <div class="cstep"><span class="cn">2</span><div><b>La bonne réponse</b><div class="cval good">${esc(q.sol)}</div></div></div>
-   <div class="cstep"><span class="cn">3</span><div><b>🔎 Ton erreur, expliquée</b>${ai===undefined?`<div class="mut">Le maître regarde ta réponse…</div>${q.x?`<div>${esc(q.x)}</div>`:''}`:`<div>${err}</div>`}</div></div>
-   <div class="cstep"><span class="cn">4</span><div><b>📏 La règle à retenir</b><div>${ai&&ai.regle?esc(ai.regle):ruleOf(t)}</div></div></div>
-   ${ai&&ai.astuce?`<div class="cstep"><span class="cn">5</span><div><b>💪 L’astuce pour la prochaine fois</b><div>${esc(ai.astuce)}</div></div></div>`:''}
-   <div class="row" style="margin-top:8px"><button class="btn sm" data-a="cours" data-id="${t.id}">📘 Revoir le cours</button></div>
+   <div class="cstep"><span class="cn">3</span><div><b>Ton erreur, expliquée</b>${ai===undefined?`<div class="mut">Le maître regarde ta réponse…</div>${q.x?`<div>${esc(q.x)}</div>`:''}`:`<div>${err}</div>`}</div></div>
+   <div class="cstep"><span class="cn">4</span><div><b>La règle à retenir</b><div>${ai&&ai.regle?esc(ai.regle):ruleOf(t)}</div></div></div>
+   ${ai&&ai.astuce?`<div class="cstep"><span class="cn">5</span><div><b>L’astuce pour la prochaine fois</b><div>${esc(ai.astuce)}</div></div></div>`:''}
+   <div class="row" style="margin-top:8px"><button class="btn sm" data-a="cours" data-id="${t.id}">${ic('cours')} Revoir le cours</button></div>
    <p class="small mut" style="margin:6px 0 0">Cette question reviendra dans tes révisions pour vérifier que tu as compris.</p></div>`;
 }
 const CORR_SYS=`Tu es un maître d’école très bienveillant. Un enfant de 8 ans (classe de CE2-CM1, en France) vient de se tromper à un exercice. Explique-lui SON erreur précise, avec des mots simples d’enfant de 8 ans, des phrases courtes, sans jamais te moquer. Tutoie-le.
@@ -526,32 +561,33 @@ async function explainError(r,i){
   upd();
 }
 function evalWrap(r,it,t,body){
-  return `${kidTop('quit')}<main class="kidmain"><div class="evalbar">🎯 Évaluation · ${r.res.filter(x=>x!==undefined).length} / ${r.items.length} réponses</div>
-  <div class="row" style="justify-content:space-between"><div class="dots">${r.items.map((x,i)=>`<button class="dot ${r.res[i]!==undefined?'mid':''}${i===r.i?' cur':''}" data-a="goQ" data-i="${i}" aria-label="Question ${i+1}"></button>`).join('')}</div></div>
-  <section class="kidcard"><div class="row" style="justify-content:space-between"><span class="tag">${MAT[t.mat].ic} ${esc(t.titre)}</span><span class="tag defi">Question ${r.i+1}</span></div>${body}</section></main>`;
+  const dots=r.items.map((x,i)=>`<button class="dot ${r.res[i]!==undefined?'mid':''}${i===r.i?' cur':''}" data-a="goQ" data-i="${i}" aria-label="Question ${i+1}"></button>`).join('');
+  return `${kidTop('quit')}<main class="kidmain"><div class="evalbar">${ic('eval')} Évaluation<span class="grow"></span>${r.res.filter(x=>x!==undefined).length} / ${r.items.length} réponses</div>
+  ${piste(r,dots)}
+  <section class="kidcard question" data-in="carte"><div class="row" style="justify-content:space-between"><span class="tag">${MAT[t.mat].ic} ${esc(t.titre)}</span><span class="tag">Question ${r.i+1}</span></div>${body}</section></main>`;
 }
 function evalSetupView(){
   const sel=S.evalSel||(S.evalSel=new Set());const n=S.evalN||15;
   const groups=MATS.map(x=>({x,ts:themesOf(x.id).filter(t=>hasEx(t)&&!t.noSeries)})).filter(g=>g.ts.length);
-  return `${kidTop('home')}<main class="kidmain"><section class="hero"><h1>🎯 Préparer une évaluation</h1>
-  <p style="font-size:19px;margin:10px 0 0">Choisis les thèmes de ton évaluation. Les questions sont <b>difficiles</b>, sans indice et sans deuxième essai. La correction et ta note sur 20 arrivent à la fin, comme en classe.</p></section>
-  <div class="sec">1. Les thèmes de l’évaluation ${sel.size?`<span class="badge b-acq">${sel.size} choisi${sel.size>1?'s':''}</span>`:''}</div>
-  ${groups.map(g=>`<details class="box evalg" data-k="evg-${g.x.id}" ${['FR','MA'].includes(g.x.id)||g.ts.some(t=>sel.has(t.id))?'open':''}><summary>${g.x.ic} ${esc(g.x.nom)}</summary><div class="in row">${g.ts.map(t=>`<button class="chipb${sel.has(t.id)?' on':''}" data-a="evalT" data-id="${t.id}" aria-pressed="${sel.has(t.id)}">${sel.has(t.id)?'✓ ':''}${esc(t.titre)}</button>`).join('')}</div></details>`).join('')}
-  <div class="sec">2. Combien de questions ?</div><div class="seg">${[10,15,20,30].map(k=>`<button class="${n===k?'on':''}" data-a="evalN" data-id="${k}">${k}</button>`).join('')}</div>
-  <div class="row" style="margin-top:22px"><button class="btn sun big" data-a="evalGo" ${sel.size?'':'disabled'}>▶ Commencer l’évaluation</button>${sel.size?'':'<span class="mut">Choisis au moins un thème.</span>'}</div>
-  ${sel.size?`<p style="margin-top:14px">Avant de commencer, tu peux relire les cours : ${[...sel].map(id=>`<button class="btn sm" data-a="cours" data-id="${id}">📘 ${esc(TH[id].titre)}</button>`).join(' ')}</p>`:''}</main>`;
+  return `${kidTop('home')}<main class="kidmain surphoto"><section class="bandeau"><h1 data-in="g">Préparer une évaluation</h1>
+  <p data-in="g">Choisis les thèmes de ton évaluation. Les questions sont <b>difficiles</b>, sans indice et sans deuxième essai. La correction et ta note sur 20 arrivent à la fin, comme en classe.</p></section>
+  <div class="kidcard" data-in="carte"><h2>Les thèmes de l’évaluation ${sel.size?`<span class="badge b-acq">${sel.size} choisi${sel.size>1?'s':''}</span>`:''}</h2>
+  ${groups.map(g=>`<details class="box evalg" data-k="evg-${g.x.id}" ${['FR','MA'].includes(g.x.id)||g.ts.some(t=>sel.has(t.id))?'open':''}><summary>${g.x.ic} ${esc(g.x.nom)}</summary><div class="in row">${g.ts.map(t=>`<button class="chipb${sel.has(t.id)?' on':''}" data-a="evalT" data-id="${t.id}" aria-pressed="${sel.has(t.id)}">${sel.has(t.id)?ic('ok'):''}${esc(t.titre)}</button>`).join('')}</div></details>`).join('')}
+  <h2 style="margin-top:28px">Combien de questions ?</h2><div class="seg">${[10,15,20,30].map(k=>`<button class="${n===k?'on':''}" data-a="evalN" data-id="${k}">${k}</button>`).join('')}</div>
+  <div class="row" style="margin-top:22px"><button class="btn sun big" data-a="evalGo" ${sel.size?'':'disabled'}>${ic('jouer')} Commencer l’évaluation</button>${sel.size?'':'<span class="mut">Choisis au moins un thème.</span>'}</div>
+  ${sel.size?`<p style="margin-top:14px">Avant de commencer, tu peux relire les cours : ${[...sel].map(id=>`<button class="btn sm" data-a="cours" data-id="${id}">${ic('cours')} ${esc(TH[id].titre)}</button>`).join(' ')}</p>`:''}</div></main>`;
 }
 function evalEndView(){
   const r=S.run;const idx=r.items.map((it,i)=>i);const n=idx.filter(i=>r.res[i]!==null&&r.res[i]!==undefined).length;const ok=idx.filter(i=>r.res[i]>0).length;
   const note=n?Math.round(ok/n*40)/2:0;
   const per={};for(const i of idx){const id=r.items[i].theme;const p=per[id]||(per[id]={ok:0,n:0});if(r.res[i]!=null){p.n++;if(r.res[i]>0)p.ok++}}
-  const msg=note>=17?'Excellent, tu es prêt ! 🏆':note>=14?'Très bien ! Encore un petit effort sur les erreurs. 🌟':note>=10?'C’est un bon début. Relis le cours et recommence ! 💪':'Relis bien le cours, puis refais une évaluation. Tu vas progresser ! 💪';
-  return `${kidTop('home')}<main class="kidmain"><section class="hero"><h1>Note : ${String(note).replace('.',',')} / 20</h1><p style="font-size:22px;margin:10px 0 0">${msg}</p>
-  <p style="font-size:18px;margin:8px 0 0">${ok} bonne${ok>1?'s':''} réponse${ok>1?'s':''} sur ${n}.${club().avail.length?' 🎁 Un pack t’attend !':''}</p>
-  <div class="row" style="margin-top:16px">${club().avail.length?`<button class="btn sun big" data-a="openPack" data-id="${esc(club().avail[0].id)}">🎁 Ouvrir mon pack</button>`:''}<button class="btn big ${club().avail.length?'':'sun'}" data-a="again">🔁 Refaire une évaluation</button><button class="btn big" style="background:transparent;color:#fff;border-color:#fff" data-a="home">Accueil</button></div></section>
-  <div class="sec">Par thème</div>${Object.entries(per).map(([id,p])=>`<div class="kidcard" style="padding:14px 18px"><div class="row" style="justify-content:space-between"><b>${esc(TH[id].titre)}</b><span>${p.ok} / ${p.n}</span></div>${p.ok<p.n?`<button class="btn sm" style="margin-top:8px" data-a="cours" data-id="${id}">📘 Revoir le cours</button>`:''}</div>`).join('')}
+  const msg=note>=17?'Excellent, tu es prêt !':note>=14?'Très bien ! Encore un petit effort sur les erreurs.':note>=10?'C’est un bon début. Relis le cours et recommence !':'Relis bien le cours, puis refais une évaluation. Tu vas progresser !';
+  return `${kidTop('home')}<main class="kidmain surphoto"><section class="bandeau bilan"><div><h1>Note : ${String(note).replace('.',',')} / 20</h1><p>${msg}</p>
+  <p>${ok} bonne${ok>1?'s':''} réponse${ok>1?'s':''} sur ${n}.${club().avail.length?' Un pack t’attend !':''}</p>
+  <div class="row" style="margin-top:16px">${club().avail.length?`<button class="btn sun big" data-a="openPack" data-id="${esc(club().avail[0].id)}">${ic('cadeau')} Ouvrir mon pack</button>`:''}<button class="btn big ${club().avail.length?'':'sun'}" data-a="again">${ic('rev')} Refaire une évaluation</button><button class="btn verre big" data-a="home">Accueil</button></div></div>${note>=14?obj('trophee'):note>=10?obj('medaille'):''}</section>
+  <div class="sec">Par thème</div>${Object.entries(per).map(([id,p])=>`<div class="kidcard" style="padding:14px 18px"><div class="row" style="justify-content:space-between"><b>${esc(TH[id].titre)}</b><span>${p.ok} / ${p.n}</span></div>${p.ok<p.n?`<button class="btn sm" style="margin-top:8px" data-a="cours" data-id="${id}">${ic('cours')} Revoir le cours</button>`:''}</div>`).join('')}
   <div class="sec">La correction</div>${idx.map(i=>{const it=r.items[i];const st=(r.sts||[])[i]||{};const s=r.res[i];const good=s>0;
-   return `<div class="kidcard corr ${good?'ok':'ko'}" style="padding:16px"><div class="row" style="justify-content:space-between"><b>${good?'✅':s==null?'⏭️':'❌'} Question ${i+1}</b><span class="small mut">${esc(TH[it.theme].titre)}</span></div>${it.q.texte?`<div class="texte" style="font-size:16px">${esc(it.q.texte)}</div>`:''}<div style="font-size:18px;white-space:pre-line">${esc(it.q.q)}</div>${it.q.html?`<div class="qhtml">${it.q.html}</div>`:''}${it.q.svg?`<div class="fig">${it.q.svg}</div>`:''}
+   return `<div class="kidcard corr ${good?'ok':'ko'}" style="padding:16px"><div class="row" style="justify-content:space-between"><b>${good?ic('juste','ok-t'):s==null?ic('passe','mut'):ic('faux','ko-t')} Question ${i+1}</b><span class="small mut">${esc(TH[it.theme].titre)}</span></div>${it.q.texte?`<div class="texte" style="font-size:16px">${esc(it.q.texte)}</div>`:''}<div style="font-size:18px;white-space:pre-line">${esc(it.q.q)}</div>${it.q.html?`<div class="qhtml">${it.q.html}</div>`:''}${it.q.svg?`<div class="fig">${it.q.svg}</div>`:''}
    ${s==null?'<div class="mut">Pas de réponse.</div>':`<div>Ta réponse : <b>${esc(typeof st.last==='object'?JSON.stringify(st.last):st.last??'')}</b></div>`}${good?'':`<div>Bonne réponse : <b>${esc(it.q.sol)}</b></div>`}${it.q.x?`<div class="mut">${esc(it.q.x)}</div>`:''}</div>`}).join('')}
   </main>`;
 }
@@ -560,13 +596,13 @@ function endView(){
   const r=S.run;const n=r.res.filter(x=>x!==null).length;const ok1=r.res.filter(x=>x===1).length,okh=r.res.filter(x=>x===.5).length;
   const ups=Object.entries(r.levels0).map(([id,l0])=>({id,l0,l1:lvlOf(id)})).filter(x=>x.l1!==x.l0);
   const fails=r.items.map((it,i)=>({it,s:r.res[i]})).filter(x=>x.s===0);
-  const msg=n&&ok1+okh===n?'Sans faute ! 🏆':ok1+okh>=n*.75?'Très beau travail ! 🌟':ok1+okh>=n/2?'Bon travail, continue ! 💪':'Courage, c’est en s’entraînant qu’on progresse ! 💪';
-  return `${kidTop('home')}<main class="kidmain"><section class="hero"><h1>${msg}</h1>
-  <p style="font-size:22px;margin:12px 0 0">${ok1+okh} bonne${ok1+okh>1?'s':''} réponse${ok1+okh>1?'s':''} sur ${n}${okh?` (dont ${okh} avec un indice ou au 2ᵉ essai)`:''}.</p>
-  ${ups.map(u=>`<p style="font-size:20px;margin:8px 0 0">${u.l1>u.l0?'⬆️ Tu passes au niveau':'↩️ On reprend au niveau'} <b>${LVL[u.l1]}</b> en « ${esc(TH[u.id].titre)} ».</p>`).join('')}
-  ${r.fin&&r.fin.match?`<div class="score big2"><span class="sc-t">${myCrest(32)}${esc(club().me.club)}</span><b>${r.fin.match.moi} – ${r.fin.match.eux}</b><span class="sc-t">${esc(r.fin.match.adv)}${(()=>{const a=F.ADVC.find(x=>x.nom===r.fin.match.adv);return a?advCrest(a,32):''})()}</span></div><p style="font-size:22px;margin:6px 0 0">${r.fin.match.win?'🏆 Victoire ! Tu montes dans la ligue.':r.fin.match.moi===r.fin.match.eux?'🤝 Match nul. Encore un effort pour gagner !':'❌ Défaite. Prends ta revanche !'}</p>`:''}
-  <p style="font-size:20px;margin:10px 0 0">⭐ +${club().xp-r.xp0} XP${club().lvl>r.lvl0?` · <b>Niveau ${club().lvl} atteint !</b>`:''} · 🎁 ${club().avail.length} pack${club().avail.length>1?'s':''} à ouvrir</p>
-  <div class="row" style="margin-top:18px">${club().avail.length?`<button class="btn sun big" data-a="openPack" data-id="${esc(club().avail[0].id)}">🎁 Ouvrir mon pack</button>`:''}<button class="btn ${club().avail.length?'':'sun '}big" data-a="again">▶ Encore une série</button><button class="btn big" style="background:transparent;color:#fff;border-color:#fff" data-a="home">Accueil</button></div></section>
+  const msg=n&&ok1+okh===n?'Sans faute !':ok1+okh>=n*.75?'Très beau travail !':ok1+okh>=n/2?'Bon travail, continue !':'Courage, c’est en s’entraînant qu’on progresse !';
+  return `${kidTop('home')}<main class="kidmain surphoto"><section class="bandeau bilan"><div><h1 data-in="g">${msg}</h1>
+  <p>${ok1+okh} bonne${ok1+okh>1?'s':''} réponse${ok1+okh>1?'s':''} sur ${n}${okh?` (dont ${okh} avec un indice ou au 2ᵉ essai)`:''}.</p>
+  ${ups.map(u=>`<p>${u.l1>u.l0?ic('haut')+' Tu passes au niveau':ic('rev')+' On reprend au niveau'} <b>${LVL[u.l1]}</b> en « ${esc(TH[u.id].titre)} ».</p>`).join('')}
+  ${r.fin&&r.fin.match?`<div data-in style="margin-top:18px">${tableau(r.fin.match,1)}</div><p>${r.fin.match.win?'<b>Victoire !</b> Tu montes dans la ligue.':r.fin.match.moi===r.fin.match.eux?'<b>Match nul.</b> Encore un effort pour gagner !':'<b>Défaite.</b> Prends ta revanche !'}</p>`:''}
+  <p>${ic('etoile')} <b data-compte>+${club().xp-r.xp0} XP</b>${club().lvl>r.lvl0?` · <b>Niveau ${club().lvl} atteint !</b>`:''} · ${ic('cadeau')} ${club().avail.length} pack${club().avail.length>1?'s':''} à ouvrir</p>
+  <div class="row" style="margin-top:18px">${club().avail.length?`<button class="btn sun big" data-a="openPack" data-id="${esc(club().avail[0].id)}">${ic('cadeau')} Ouvrir mon pack</button>`:''}<button class="btn ${club().avail.length?'':'sun '}big" data-a="again">${ic('jouer')} Encore une série</button><button class="btn verre big" data-a="home">Accueil</button></div></div>${r.fin&&(r.fin.parfait||r.fin.match&&r.fin.match.win)?obj('trophee').replace('<img','<img data-in="obj"'):''}</section>
   ${fails.length?`<div class="sec">À retenir</div><p class="mut" style="margin:0">Ces questions reviendront dans tes révisions.</p>${fails.map(f=>`<div class="kidcard" style="padding:16px"><div class="tag" style="font-size:15px">${esc(TH[f.it.theme].titre)}</div><div style="font-size:18px;white-space:pre-line">${esc(f.it.q.q)}</div><div>Bonne réponse : <b>${esc(f.it.q.sol)}</b></div>${f.it.q.x?`<div class="mut">${esc(f.it.q.x)}</div>`:''}</div>`).join('')}`:''}
   </main>`;
 }
@@ -618,17 +654,17 @@ function saveAtelier(o){
 function atelierView(){
   const A=S.atl;const a=A.sujet;const fb=A.fb;
   const errs=fb&&fb.erreurs||[];
-  return `${kidTop('home')}<main class="kidmain"><section class="kidcard">
-  <div class="row" style="justify-content:space-between"><span class="tag">📝 Atelier d’écriture</span><span class="tag">${LVL[a.n]}${A.round?` · correction ${A.round}/3`:''}</span></div>
+  return `${kidTop('home')}<main class="kidmain"><section class="kidcard question" data-in="carte">
+  <div class="row" style="justify-content:space-between"><span class="tag">${ic('atelier')} Atelier d’écriture</span><span class="tag">${LVL[a.n]}${A.round?` · correction ${A.round}/3`:''}</span></div>
   <div class="consigne" style="margin-bottom:6px">${esc(a.s)}</div><p style="font-size:19px;margin-top:0"><b>Consigne :</b> ${esc(a.c)}</p>
   <textarea id="atlt" class="answer" style="min-height:220px;font-size:21px;line-height:1.5" ${A.done||A.busy?'disabled':''} spellcheck="false" aria-label="Ton texte">${esc(A.text)}</textarea>
   ${A.err?`<div class="fb ko">${esc(A.err)}</div>`:''}
-  ${fb?`<div class="fb ${errs.length?'ko':'ok'}"><b>${A.done?'Note : '+fb.note+' / 10':errs.length?errs.length+' chose'+(errs.length>1?'s':'')+' à corriger':'Bravo !'}</b>${fb.points_forts?`<p style="margin:6px 0">👍 ${esc(fb.points_forts)}</p>`:''}
-    ${fb.consigne_respectee===false?'<p style="margin:6px 0">⚠️ La consigne n’est pas encore complètement respectée.</p>':''}
+  ${fb?`<div class="fb ${errs.length?'ko':'ok'}"><b>${A.done?'Note : '+fb.note+' / 10':errs.length?errs.length+' chose'+(errs.length>1?'s':'')+' à corriger':'Bravo !'}</b>${fb.points_forts?`<p style="margin:6px 0">${ic('pouce')} ${esc(fb.points_forts)}</p>`:''}
+    ${fb.consigne_respectee===false?'<p style="margin:6px 0">La consigne n’est pas encore complètement respectée.</p>':''}
     ${errs.length&&!A.done?`<ul style="margin:6px 0;padding-left:22px">${errs.map(e=>`<li><b>« ${esc(e.extrait)} »</b> : ${esc(e.indice)}</li>`).join('')}</ul>`:''}
     ${fb.message?`<p style="margin:6px 0">${esc(fb.message)}</p>`:''}
     ${A.done&&fb.version_corrigee?`<p style="margin:10px 0 4px"><b style="font-size:18px;display:inline">Version corrigée :</b></p><div class="texte" style="margin:0">${esc(fb.version_corrigee)}</div>`:''}</div>`:''}
-  <div class="row" style="margin-top:16px">${A.done?`<button class="btn sun big" data-a="atelier">✍️ Un autre sujet</button><button class="btn big" data-a="home">Accueil</button>`:A.busy?'<button class="btn p big" disabled>Correction en cours…</button>':`<button class="btn p big" data-a="atlGo">${A.round?'J’ai corrigé, vérifie !':'Faire corriger'}</button><button class="btn sm" data-a="cours" data-id="FR-ATL">📘 Conseils</button>`}</div>
+  <div class="row" style="margin-top:16px">${A.done?`<button class="btn sun big" data-a="atelier">${ic('stylo')} Un autre sujet</button><button class="btn big" data-a="home">Accueil</button>`:A.busy?'<button class="btn p big" disabled>Correction en cours…</button>':`<button class="btn p big" data-a="atlGo">${A.round?'J’ai corrigé, vérifie !':'Faire corriger'}</button><button class="btn sm" data-a="cours" data-id="FR-ATL">${ic('cours')} Conseils</button>`}</div>
   <p class="small mut" style="margin-top:12px">Le correcteur est une intelligence artificielle : il peut parfois se tromper. Il ne donne pas la réponse, il t’aide à la trouver.</p>
   </section></main>`;
 }
@@ -640,9 +676,9 @@ function miniCours(t){const h=coursHTML(t)||'';const d=document.createElement('d
 function openCours(id){
   const t=TH[id];if(!t)return;
   const comps=(t.comps||[]).map(c=>S.comp?.get(c)).filter(Boolean);
-  openDlg(`<h2>📘 ${esc(t.titre)}</h2><div class="coursbox">${coursHTML(t)}</div>${S.view==='adult'&&comps.length?`<details style="margin-top:14px"><summary class="small mut">Compétences du programme travaillées</summary>${comps.map(c=>`<div class="small"><span class="cid">${esc(c.competence_id)}</span> ${esc(c.competence)}</div>`).join('')}</details>`:''}<div class="row" style="margin-top:18px"><button class="btn p" data-a="closeDlg">J’ai compris</button></div>`);
+  openDlg(`<h2>${esc(t.titre)}</h2><div class="coursbox">${coursHTML(t)}</div>${S.view==='adult'&&comps.length?`<details style="margin-top:14px"><summary class="small mut">Compétences du programme travaillées</summary>${comps.map(c=>`<div class="small"><span class="cid">${esc(c.competence_id)}</span> ${esc(c.competence)}</div>`).join('')}</details>`:''}<div class="row" style="margin-top:18px"><button class="btn p" data-a="closeDlg">J’ai compris</button></div>`);
 }
-function openDlg(h){const d=$('#dlg');$('#dlgc').innerHTML=`<button class="btn ghost x" data-a="closeDlg" aria-label="Fermer">✕</button>`+h;if(!d.open)d.showModal();$('#dlgc').scrollTop=0}
+function openDlg(h){const d=$('#dlg');$('#dlgc').innerHTML=`<button class="btn ghost x" data-a="closeDlg" aria-label="Fermer">${ic('x')}</button>`+h;typo(d);if(!d.open)d.showModal();$('#dlgc').scrollTop=0}
 
 /* ===== espace adulte ===== */
 function gateView(){
@@ -651,8 +687,8 @@ function gateView(){
 const TABS=[['suivi','Suivi'],['ecole','À l’école'],['valider','À valider'],['hist','Historique'],['prog','Programme'],['regl','Réglages']];
 function adultView(){
   const nv=model().missions.filter(r=>r.statut==='a_valider').length;
-  return `<header class="top"><div class="wrap"><h1>Espace adulte</h1><span class="grow"></span><button class="btn sm" style="border-color:#fff;color:#fff;background:transparent" data-a="home">Espace enfant →</button>
-  <nav class="tabs">${TABS.map(([k,l])=>`<button class="${S.tab===k?'on':''}" data-a="tab" data-id="${k}">${l}${k==='valider'&&nv?` (${nv})`:''}</button>`).join('')}</nav></div></header>
+  return `<header class="top"><div class="wrap"><h1>Espace adulte</h1><span class="grow"></span><button class="btn verre" data-a="home">Espace enfant ${ic('d')}</button>
+  <nav class="tabs">${TABS.map(([k,l])=>`<button class="${S.tab===k?'on':''}" data-a="tab" data-id="${k}">${ic(k)} ${l}${k==='valider'&&nv?` (${nv})`:''}</button>`).join('')}</nav></div></header>
   <main class="wrap amain">${!reg().code?`<div class="card" style="margin-bottom:16px">Aucun code adulte n’est défini : cet espace est ouvert depuis l’espace enfant. <button class="btn sm" data-a="tab" data-id="regl">Choisir un code</button></div>`:''}
   ${({suivi:suiviV,ecole:ecoleV,valider:validV,hist:histV,prog:progV,regl:reglV})[S.tab]()}</main>`;
 }
@@ -669,8 +705,8 @@ function suiviV(){
   /* graphique 14 jours */
   const W=700,H=180,pl=30,pb=26,bw=(W-pl)/14;const mx=Math.max(obj*60*1.2,...d14.map(j=>m.tday[j]||0));
   const y=v=>H-pb-(H-pb-10)*v/mx;
-  const bars=d14.map((j,i)=>{const v=m.tday[j]||0;const x=pl+i*bw+4;return `<rect x="${x}" y="${y(v)}" width="${bw-8}" height="${Math.max(0,H-pb-y(v))}" rx="4" fill="${v>=obj*60?'var(--green)':'var(--blue)'}"><title>${dLabel(j)} : ${mins(v)} min</title></rect><text x="${x+(bw-8)/2}" y="${H-8}" text-anchor="middle">${new Date(j+'T12:00:00').getDate()}</text>`}).join('');
-  const chart=`<svg class="chart" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Minutes par jour sur 14 jours"><line x1="${pl}" x2="${W}" y1="${y(obj*60)}" y2="${y(obj*60)}" stroke="var(--sun)" stroke-width="2" stroke-dasharray="6 4"/><text x="2" y="${y(obj*60)+4}">${obj}</text>${bars}</svg>`;
+  const bars=d14.map((j,i)=>{const v=m.tday[j]||0;const x=pl+i*bw+4;return `<rect x="${x}" y="${y(v)}" width="${bw-8}" height="${Math.max(0,H-pb-y(v))}" rx="4" fill="${v>=obj*60?'var(--green)':'var(--acc)'}"><title>${dLabel(j)} : ${mins(v)} min</title></rect><text x="${x+(bw-8)/2}" y="${H-8}" text-anchor="middle">${new Date(j+'T12:00:00').getDate()}</text>`}).join('');
+  const chart=`<svg class="chart" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Minutes par jour sur 14 jours"><line x1="${pl}" x2="${W}" y1="${y(obj*60)}" y2="${y(obj*60)}" stroke="var(--cons)" stroke-width="2" stroke-dasharray="6 4"/><text x="2" y="${y(obj*60)+4}">${obj}</text>${bars}</svg>`;
   /* par matière */
   const matRows=MATS.map(x=>{const rs=m.reps.filter(r=>r.mat===x.id);const rs7=rs.filter(r=>set7.has(r.jour));
     const t7=d7.reduce((a,j)=>a+((m.tmat[j]||{})[x.id]||0),0);const tt=Object.values(m.tmat).reduce((a,o)=>a+(o[x.id]||0),0);
@@ -696,7 +732,7 @@ function suiviV(){
    <div class="tile"><span class="small mut">Révisions en attente</span><b>${Object.keys(m.rev).length}</b><span class="small mut">${m.due.length} à faire aujourd’hui</span></div>
    <div class="tile"><span class="small mut">Missions à valider</span><b>${nv}</b>${nv?'<button class="btn sm" data-a="tab" data-id="valider">Valider</button>':''}</div>
   </div>
-  <div class="card" style="margin-bottom:16px"><h3>Temps passé, 14 derniers jours (minutes)</h3>${chart}<p class="small mut" style="margin:4px 0 0">Seul le temps de travail est compté : une question est à l’écran, l’enfant a agi dans les 45 dernières secondes, et 90 secondes au plus par question. L’accueil et les menus ne comptent pas. La ligne jaune est l’objectif.</p></div>
+  <div class="card" style="margin-bottom:16px"><h3>Temps passé, 14 derniers jours (minutes)</h3>${chart}<p class="small mut" style="margin:4px 0 0">Seul le temps de travail est compté : une question est à l’écran, l’enfant a agi dans les 45 dernières secondes, et 90 secondes au plus par question. L’accueil et les menus ne comptent pas. La ligne pointillée est l’objectif.</p></div>
   <div class="card scroll" style="margin-bottom:16px"><h3>Par matière</h3><table><thead><tr><th>Matière</th><th class="n">Temps 7 j</th><th class="n">Temps total</th><th class="n">Questions 7 j</th><th class="n">1er coup 7 j</th><th class="n">Questions total</th><th class="n">Réussite totale</th><th class="n">Thèmes acquis</th><th class="n">Missions validées</th></tr></thead><tbody>${matRows||'<tr><td colspan="9" class="mut">Rien encore.</td></tr>'}</tbody></table></div>
   ${(weak.length||freq.length)?`<div class="card" style="margin-bottom:16px"><h3>À retravailler</h3>
    ${weak.length?`<p>Thèmes sous 60 % de réussite du premier coup sur les 20 dernières questions : ${weak.map(t=>`<span class="badge b-cours">${esc(t.titre)}</span>`).join(' ')}</p>`:''}
@@ -707,11 +743,11 @@ function suiviV(){
 }
 function ecoleV(){
   const pv=Object.values(pasVu());
-  return `${pv.length?`<div class="card" style="margin-bottom:14px;max-width:780px;border-color:var(--cons)"><b>🙋 L’enfant a signalé ne pas encore avoir vu en classe :</b><ul style="margin:6px 0 0">${pv.map(d=>`<li>${TH[d.theme]?esc(TH[d.theme].titre):esc(d.theme)} <span class="small mut">(le ${dLabel(d.jour)})</span> <button class="btn sm ghost" data-a="pvClear" data-id="${esc(d.theme)}">Remettre dans ses séries</button></li>`).join('')}</ul><p class="small mut" style="margin:6px 0 0">Ces thèmes sont mis de côté 3 semaines, puis reviennent seuls.</p></div>`:''}<div class="card" style="margin-bottom:14px;max-width:780px"><b>Sans rien faire ici, le site suit tout seul un calendrier par période</b> (période ${period()+1} en ce moment) : les thèmes de la période sont « en cours », ceux des périodes passées « déjà vus ». Dès que vous cochez un thème dans une matière, vos choix remplacent le calendrier pour cette matière.</div><p style="max-width:780px">Indiquez ce que l’enfant travaille <b>en ce moment</b> en classe (cahier, leçon du jour, évaluation annoncée). Ces thèmes passent en priorité dans ses séries (environ 6 questions sur 10). Les thèmes « Déjà vu » reviennent en entretien. Le reste sert de petite avance, une question sur 8 environ.</p>
+  return `${pv.length?`<div class="card" style="margin-bottom:14px;max-width:780px;border-color:var(--cons)"><b>L’enfant a signalé ne pas encore avoir vu en classe :</b><ul style="margin:6px 0 0">${pv.map(d=>`<li>${TH[d.theme]?esc(TH[d.theme].titre):esc(d.theme)} <span class="small mut">(le ${dLabel(d.jour)})</span> <button class="btn sm ghost" data-a="pvClear" data-id="${esc(d.theme)}">Remettre dans ses séries</button></li>`).join('')}</ul><p class="small mut" style="margin:6px 0 0">Ces thèmes sont mis de côté 3 semaines, puis reviennent seuls.</p></div>`:''}<div class="card" style="margin-bottom:14px;max-width:780px"><b>Sans rien faire ici, le site suit tout seul un calendrier par période</b> (période ${period()+1} en ce moment) : les thèmes de la période sont « en cours », ceux des périodes passées « déjà vus ». Dès que vous cochez un thème dans une matière, vos choix remplacent le calendrier pour cette matière.</div><p style="max-width:780px">Indiquez ce que l’enfant travaille <b>en ce moment</b> en classe (cahier, leçon du jour, évaluation annoncée). Ces thèmes passent en priorité dans ses séries (environ 6 questions sur 10). Les thèmes « Déjà vu » reviennent en entretien. Le reste sert de petite avance, une question sur 8 environ.</p>
   ${MATS.map(x=>{const ts=themesOf(x.id);const e=ts.filter(t=>ecoleOf(t.id)==='en_cours').length,v=ts.filter(t=>ecoleOf(t.id)==='vu').length;
    return `<details class="box" data-k="ec-${x.id}"><summary>${x.ic} ${esc(x.nom)} <span class="small mut">${ecoleAuto(x.id)?'calendrier automatique · ':'vos choix · '}${e?e+' en cours · ':''}${v?v+' vu(s)':''}</span></summary>${ecoleAuto(x.id)?'':`<div class="in"><button class="btn sm" data-a="ecoleReset" data-id="${x.id}">Revenir au calendrier automatique</button></div>`}<div class="in">${ts.map(t=>{const s=ecoleOf(t.id);const comps=(t.comps||[]).map(c=>S.comp?.get(c)).filter(Boolean);
     return `<div class="trow"><div><b>${esc(t.titre)}</b> ${t.gen?'':'<span class="badge b-mut">missions</span>'}<div class="small mut">${esc(t.dom||'')}${comps.length?' · '+comps.length+' compétence(s) du programme':''}</div>
-    <details data-k="ecc-${t.id}"><summary class="small mut" style="cursor:pointer">Voir les compétences et le cours</summary>${comps.map(c=>`<div class="small"><span class="cid">${esc(c.competence_id)}</span> ${esc(c.competence)} ${c.portee!=='CE2_OFFICIEL'?`<span class="badge b-mut">${c.portee==='FIN_CYCLE2'?'fin de cycle 2':'bonus'}</span>`:''}</div>`).join('')}<button class="btn sm" style="margin-top:6px" data-a="cours" data-id="${t.id}">📘 Lire le cours</button></details></div>
+    <details data-k="ecc-${t.id}"><summary class="small mut" style="cursor:pointer">Voir les compétences et le cours</summary>${comps.map(c=>`<div class="small"><span class="cid">${esc(c.competence_id)}</span> ${esc(c.competence)} ${c.portee!=='CE2_OFFICIEL'?`<span class="badge b-mut">${c.portee==='FIN_CYCLE2'?'fin de cycle 2':'bonus'}</span>`:''}</div>`).join('')}<button class="btn sm" style="margin-top:6px" data-a="cours" data-id="${t.id}">${ic('cours')} Lire le cours</button></details></div>
     <div class="seg"><button class="${!s?'on':''}" data-a="ecole" data-id="${t.id}" data-s="">–</button><button class="${s==='en_cours'?'on c':''}" data-a="ecole" data-id="${t.id}" data-s="en_cours">En cours</button><button class="${s==='vu'?'on':''}" data-a="ecole" data-id="${t.id}" data-s="vu">Déjà vu</button></div></div>`}).join('')}</div></details>`}).join('')}`;
 }
 function validV(){
@@ -731,7 +767,7 @@ function histV(){
   return `<div class="row" style="margin-bottom:12px"><label for="hmat" style="margin:0">Matière</label><select id="hmat" style="width:auto"><option value="">Toutes</option>${MATS.map(x=>`<option value="${x.id}"${S.histMat===x.id?' selected':''}>${esc(x.nom)}</option>`).join('')}</select><span class="mut small">${tot} réponse(s)</span></div>
   ${tot?`<div class="card scroll"><table><thead><tr><th>Date</th><th>Thème</th><th>Niveau</th><th>Question</th><th>Réponse</th><th>Bonne réponse</th><th>Résultat</th></tr></thead><tbody>${l.map(r=>{
    const res=r.mission?(r.statut==='valide'?'<span class="ok-t">Réussie</span>':r.statut==='a_refaire'?'<span class="ko-t">À refaire</span>':'<span class="mid-t">À valider</span>'):r.ok?`<span class="ok-t">Juste</span>${r.essais>1?' <span class="small">(2ᵉ essai)</span>':''}${r.indice?' <span class="small">(indice)</span>':''}`:'<span class="ko-t">Faux</span>';
-   const d=new Date(r.date);return `<tr><td class="small">${dLabel(r.jour)} ${pad(d.getHours())}:${pad(d.getMinutes())}</td><td class="small">${esc(TH[r.theme]?.titre||r.theme)}${r.cadre==='revision'?' · révision':''}</td><td class="small">${r.defi?'Défi ⭐':LVL[r.niveau]||''}</td><td class="small" style="white-space:pre-line;max-width:340px">${esc(r.q?.q||'')}</td><td>${r.mission?'':esc(r.rep)}</td><td>${r.mission?'':esc(r.q?.sol||'')}</td><td>${res}</td></tr>`}).join('')}</tbody></table></div>
+   const d=new Date(r.date);return `<tr><td class="small">${dLabel(r.jour)} ${pad(d.getHours())}:${pad(d.getMinutes())}</td><td class="small">${esc(TH[r.theme]?.titre||r.theme)}${r.cadre==='revision'?' · révision':''}</td><td class="small">${r.defi?'Défi':LVL[r.niveau]||''}</td><td class="small" style="white-space:pre-line;max-width:340px">${esc(r.q?.q||'')}</td><td>${r.mission?'':esc(r.rep)}</td><td>${r.mission?'':esc(r.q?.sol||'')}</td><td>${res}</td></tr>`}).join('')}</tbody></table></div>
   ${tot>S.histN?`<p><button class="btn" data-a="more">Afficher plus</button></p>`:''}`:'<div class="empty">Aucune réponse enregistrée.</div>'}`;
 }
 function progV(){
@@ -758,7 +794,8 @@ function reglV(){
    <p class="small mut">Le code sépare les deux espaces sur une tablette partagée. Ce n’est pas une protection forte.</p>
    <div class="row"><button class="btn p">Enregistrer</button>${r.code?'<button type="button" class="btn ghost" data-a="rmCode">Retirer le code</button>':''}</div></form></div>
   <div class="card"><h3>Données</h3><p class="small">Stockage : ${S.mode==='db'?'en ligne, lié à cette page (visible depuis vos appareils connectés)':'sur cet appareil seulement'}. ${S.d.reponses.length} réponses, ${S.d.temps.length} relevés de temps.</p>
-   <button class="btn" data-a="export">Afficher une copie des données</button><div id="exp"></div></div></div>`;
+   <button class="btn" data-a="export">Afficher une copie des données</button><div id="exp"></div></div>
+  <div class="card"><h3>Crédits</h3><p class="small mut" style="margin:0">Icônes : Phosphor Icons (MIT). Animaux des écussons : <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a>, par Lorc, Delapouite et contributeurs (CC BY 3.0). Stade, ballon et objets : images de synthèse créées pour ce site.</p></div></div>`;
 }
 
 /* ---------- club de foot : récompenses ---------- */
@@ -847,25 +884,25 @@ function openPack(pid){
   put('club',{id:'pack-'+pid,date:new Date().toISOString(),type:p.type,cartes}).catch(()=>{});
   S.packView={p,cartes,isNew,shown:0};S.kid='pack';render();scrollTo(0,0);
 }
-function hudHTML(){const c=club();return `<button class="hud" data-a="club"><span>⭐ Niv. ${c.lvl}</span><span>🪙 ${c.coins}</span>${c.avail.length?`<span class="hot">🎁 ${c.avail.length}</span>`:''}${c.streak?`<span>🔥 ${c.streak}</span>`:''}</button>`}
+function hudHTML(){const c=club();return `<button class="hud" data-a="club" aria-label="Mon club : niveau ${c.lvl}, ${c.coins} pièces, ${c.streak} jours d’affilée, ${c.avail.length} packs à ouvrir"><span class="opt">${ic('etoile')} Niv. ${c.lvl}</span><span>${ic('piece')} ${c.coins}</span>${c.streak?`<span>${ic('feu')} ${c.streak}</span>`:''}${c.avail.length?`<span class="hot">${ic('cadeau')} ${c.avail.length}</span>`:''}</button>`}
 const CTABS=[['carte','Ma carte'],['packs','Packs'],['album','Album'],['equipe','Mon équipe'],['boutique','Boutique'],['ligue','Ligue'],['trophees','Trophées']];
-const afiltHTML=()=>{const f=S.afilt||'';return `<span class="seg wrap">${[['','Tous'],['star','★ Stars'],['bronze','Bronze'],['argent','Argent'],['or','Or'],['legende','Légende']].map(([k,l])=>`<button class="${f===k?'on':''}" data-a="afilt" data-id="${k}">${l}</button>`).join('')}</span>`};
+const afiltHTML=()=>{const f=S.afilt||'';return `<span class="seg wrap">${[['','Tous'],['star','Stars'],['bronze','Bronze'],['argent','Argent'],['or','Or'],['legende','Légende']].map(([k,l])=>`<button class="${f===k?'on':''}" data-a="afilt" data-id="${k}">${l}</button>`).join('')}</span>`};
 const myCrest=(size=40)=>{const c=club();const nm=c.me.club||'Mon club';const ini=nm.split(/\s+/).filter(w=>w.length>2||/^[A-Z]/.test(w)).map(w=>w[0]).join('').slice(0,3).toUpperCase()||'MC';return F.crest(c.me.coul,'#ffffff',ini,size)};
 const advCrest=(a,size=40)=>F.crest(a.c1,a.c2,a.ic,size);
 function advView(){
   const c=club();const i=Math.max(0,Math.min(F.ADVC.length-1,S.advI||0));const a=F.ADVC[i];
   const vs=c.matchs.filter(f=>f.match.adv===a.nom);const w=vs.filter(f=>f.match.win).length,d=vs.filter(f=>f.match.moi===f.match.eux).length;
   const best=a.roster.slice().sort((x,y)=>y.ovr-x.ovr)[0];
-  const st=i<c.opp?'Tu l’as déjà battu cette saison ✓':i===c.opp?'C’est ton prochain adversaire ! Lance une série pour jouer le match.':'Tu le rencontreras plus tard dans la saison.';
-  return `${kidTop('club')}<main class="kidmain"><section class="hero advhero" style="--c1:${a.c1};--c2:${a.c2}"><div class="row" style="gap:18px;align-items:center">${advCrest(a,84)}<div><h1>${esc(a.nom)}</h1><div style="font-size:18px">🏟️ ${esc(a.stade)} · Note ${a.ovr} · ${i+1}ᵉ de la ligue</div></div></div>
-   <p style="font-size:18px;margin:12px 0 0">${st}</p></section>
+  const st=i<c.opp?'Tu l’as déjà battu cette saison.':i===c.opp?'C’est ton prochain adversaire ! Lance une série pour jouer le match.':'Tu le rencontreras plus tard dans la saison.';
+  return `${kidTop('club')}<main class="kidmain"><section class="bandeau"><div class="row" style="gap:22px;align-items:center;flex-wrap:nowrap" data-in="g">${advCrest(a,104)}<div><h1>${esc(a.nom)}</h1><div style="font-size:19px;font-weight:600;margin-top:8px">${esc(a.stade)} · Note ${a.ovr} · ${i+1}${i?'ᵉ':'ᵉʳ'} de la ligue</div></div></div>
+   <p>${st}</p></section>
    <div class="row advgrid" style="align-items:flex-start;gap:20px;margin-top:12px"><section class="kidcard grow" style="min-width:min(100%,320px)"><h3>Composition (4-3-3)</h3>${F.pitch(a.roster,{c1:a.c1,c2:a.c2,label:'Joueurs de '+a.nom})}</section>
    <section class="kidcard grow" style="min-width:min(100%,280px)"><h3>Joueur vedette</h3><div class="row" style="justify-content:center">${F.card(best)}</div>
    <h3 style="margin-top:16px">Face à toi</h3><p>${vs.length?`${vs.length} match${vs.length>1?'s':''} : ${w} victoire${w>1?'s':''}, ${d} nul${d>1?'s':''}, ${vs.length-w-d} défaite${vs.length-w-d>1?'s':''}.`:'Pas encore de match contre eux.'}</p>
    <div class="vsbar"><div>${myCrest(44)}<b>${c.teamOvr}</b><small>${esc(c.me.club)}</small></div><span>VS</span><div>${advCrest(a,44)}<b>${a.ovr}</b><small>${esc(a.nom)}</small></div></div>
    <p class="small mut">${c.teamOvr>=a.ovr?'Ton équipe est plus forte : tu commences avec un but d’avance !':a.ovr>c.teamOvr+5?'Ils sont bien plus forts : ils commencent avec un but d’avance. Améliore ton équipe avec des packs !':'Équipes proches : tout se jouera sur tes réponses.'}</p>
    <h3 style="margin-top:12px">Effectif</h3><div class="roster">${a.roster.map(p=>`<div><span class="pos p-${p.poste}">${p.poste}</span> ${esc(p.nom)} <b>${p.ovr}</b></div>`).join('')}</div>
-   <div class="row" style="margin-top:14px">${i>0?`<button class="btn sm" data-a="advView" data-id="${i-1}">← ${esc(F.ADVC[i-1].nom)}</button>`:''}${i<F.ADVC.length-1?`<button class="btn sm" data-a="advView" data-id="${i+1}">${esc(F.ADVC[i+1].nom)} →</button>`:''}</div></section></div></main>`;
+   <div class="row" style="margin-top:14px">${i>0?`<button class="btn sm" data-a="advView" data-id="${i-1}">${ic('g')} ${esc(F.ADVC[i-1].nom)}</button>`:''}${i<F.ADVC.length-1?`<button class="btn sm" data-a="advView" data-id="${i+1}">${esc(F.ADVC[i+1].nom)} ${ic('d')}</button>`:''}</div></section></div></main>`;
 }
 function clubView(){
   const c=club();const tab=S.ctab||'carte';
@@ -882,7 +919,7 @@ function clubView(){
      <label style="margin:0">Coiffure <select data-prof="hs" style="width:auto">${[0,1,2,3,4].map(i=>`<option value="${i}"${+c.me.hs===i?' selected':''}>Style ${i+1}</option>`).join('')}</select></label>
      <label style="margin:0">Cheveux <select data-prof="hair" style="width:auto">${[['#1b1b1b','Noirs'],['#3b2314','Bruns'],['#7a4b26','Châtains'],['#d6b370','Blonds'],['#a83a1a','Roux']].map(([v,l])=>`<option value="${v}"${c.me.hair===v?' selected':''}>${l}</option>`).join('')}</select></label></div>
      <label for="clubn">Nom de ton club</label><input id="clubn" maxlength="24" value="${esc(prof.club||'')}" placeholder="Mon club"><button class="btn sm" style="margin-top:8px" data-a="saveClub">Enregistrer</button></div></div>`;}
-  else if(tab==='packs'){body=c.avail.length?`<p>Tu as gagné ${c.avail.length} pack${c.avail.length>1?'s':''} ! Ouvre-les pour découvrir de nouveaux joueurs.</p><div class="packs">${c.avail.map(p=>`<button class="pack pk-${p.type}" data-a="openPack" data-id="${esc(p.id)}"><b>${PACKS[p.type].nom}</b><span>${esc(p.why)}</span><em>Ouvrir</em></button>`).join('')}</div>`:`<div class="empty">Pas de pack à ouvrir. Termine une série, réussis une phrase du jour ou l’atelier d’écriture pour en gagner !</div>`;
+  else if(tab==='packs'){body=c.avail.length?`<p>Tu as gagné ${c.avail.length} pack${c.avail.length>1?'s':''} ! Ouvre-les pour découvrir de nouveaux joueurs.</p><div class="packs">${c.avail.map(p=>`<button class="pack" data-in="obj" data-a="openPack" data-id="${esc(p.id)}"><img src="img/pack-${p.type}.webp" alt="" width="448" height="640"><b>${PACKS[p.type].nom}</b><span>${esc(p.why)}</span></button>`).join('')}</div>`:`<div class="empty">Pas de pack à ouvrir. Termine une série, réussis une phrase du jour ou l’atelier d’écriture pour en gagner !</div>`;
     body+=`<h3 style="margin-top:20px">Comment gagner des packs ?</h3><ul><li>Série terminée : Pack Bronze · match gagné : Pack Argent · série sans faute : Pack Or</li><li>Phrase du jour : Pack Bronze · atelier d’écriture à 7/10 ou plus : Pack Argent</li><li>Chaque niveau gagné : Pack Or · 3 jours d’affilée : Argent · 7 et 14 jours : Or · 30 jours : Légende</li></ul>`;}
   else if(tab==='album'){const n=Object.keys(c.own).length;const f=S.afilt||'';
     body=`<p><b>${n} / ${F.players.length}</b> joueurs · ${F.players.filter(p=>p.star&&c.own[p.id]).length} star${F.players.filter(p=>p.star&&c.own[p.id]).length>1?'s':''}. ${afiltHTML()}</p><div class="album">${F.players.filter(p=>!f||(f==='star'?p.star:p.rar===f)).sort((a,b)=>(c.own[b.id]?1:0)-(c.own[a.id]?1:0)||b.ovr-a.ovr).map(p=>F.card(p,{small:1,locked:!c.own[p.id]})+(c.own[p.id]>1?'':'')).join('')}</div>`;}
@@ -890,26 +927,29 @@ function clubView(){
         const nadv=F.ADVC[c.opp];
     body=`<div class="row" style="gap:12px;align-items:center"><p style="margin:0">Note de ton équipe : <b style="font-size:22px">${c.teamOvr}</b>. Prochain adversaire : <b>${esc(nadv.nom)}</b> (${nadv.ovr}). Une équipe plus forte commence le match avec un but d’avance.</p></div>
     <div class="row" style="align-items:flex-start;gap:20px;margin-top:12px"><div class="grow" style="min-width:min(100%,300px);max-width:460px">${F.pitch(c.team.map(id=>id?F.byId[id]:null),{c1:c.me.coul,c2:'#ffffff',label:'Mon équipe'})}</div>
-    <div class="grow" style="min-width:min(100%,260px)"><h3>Choisis tes joueurs</h3><div class="slots">${c.SLOTS.map((pos,i)=>{const id=c.team[i];const opts=ownedP.filter(p=>p.poste===pos).sort((a,b)=>b.ovr-a.ovr);return `<label class="slotl"><span class="pos p-${pos}">${pos}</span><select data-slot="${i}" aria-label="Poste ${pos} numéro ${i+1}"><option value="">${opts.length?'Choisir':'Aucun joueur à ce poste'}</option>${opts.map(p=>`<option value="${p.id}"${id===p.id?' selected':''}>${esc(p.nom)} (${p.ovr})${p.star?' ★':''}</option>`).join('')}</select></label>`}).join('')}</div>
+    <div class="grow" style="min-width:min(100%,260px)"><h3>Choisis tes joueurs</h3><div class="slots">${c.SLOTS.map((pos,i)=>{const id=c.team[i];const opts=ownedP.filter(p=>p.poste===pos).sort((a,b)=>b.ovr-a.ovr);return `<label class="slotl"><span class="pos p-${pos}">${pos}</span><select data-slot="${i}" aria-label="Poste ${pos} numéro ${i+1}"><option value="">${opts.length?'Choisir':'Aucun joueur à ce poste'}</option>${opts.map(p=>`<option value="${p.id}"${id===p.id?' selected':''}>${esc(p.nom)} (${p.ovr})${p.star?' (star)':''}</option>`).join('')}</select></label>`}).join('')}</div>
     <button class="btn" style="margin-top:12px" data-a="autoTeam">Composer automatiquement la meilleure équipe</button></div></div>`;}
   else if(tab==='boutique'){const miss=F.players.filter(p=>!c.own[p.id]&&(!S.afilt||S.afilt==='star'?(!S.afilt||p.star):p.rar===S.afilt)).sort((a,b)=>priceOf(a)-priceOf(b)||b.ovr-a.ovr);
-    body=`<p>Tes pièces : <b>🪙 ${c.coins}</b>. Tu gagnes des pièces avec les doublons (Bronze 10, Argent 25, Or 60, Légende 150) et chaque match gagné (15). Les stars et les icônes coûtent plus cher.</p><p>${afiltHTML()}</p>${miss.length?`<div class="album">${miss.map(p=>`<div class="shopi">${F.card(p,{small:1})}<button class="btn sm${c.coins>=priceOf(p)?' p':''}" data-a="buy" data-id="${p.id}" ${c.coins>=priceOf(p)?'':'disabled'}>🪙 ${priceOf(p)}</button></div>`).join('')}</div>`:'<div class="empty">Tu as tous les joueurs !</div>'}`;}
+    body=`<p>Tes pièces : <b>${c.coins}</b>. Tu gagnes des pièces avec les doublons (Bronze 10, Argent 25, Or 60, Légende 150) et chaque match gagné (15). Les stars et les icônes coûtent plus cher.</p><p>${afiltHTML()}</p>${miss.length?`<div class="album">${miss.map(p=>`<div class="shopi">${F.card(p,{small:1})}<button class="btn sm${c.coins>=priceOf(p)?' p':''}" data-a="buy" data-id="${p.id}" ${c.coins>=priceOf(p)?'':'disabled'}>${ic('piece')} ${priceOf(p)}</button></div>`).join('')}</div>`:'<div class="empty">Tu as tous les joueurs !</div>'}`;}
   else if(tab==='ligue'){const adv=F.ADV;
-    body=`<p>Saison ${c.saison} · ${c.wins} victoire${c.wins>1?'s':''} au total${c.ligues?` · 🏆 ${c.ligues} ligue${c.ligues>1?'s':''} gagnée${c.ligues>1?'s':''}`:''}.</p><p>Chaque série d’exercices (mélange ou matière) est un match contre ton prochain adversaire. Bats-le pour monter dans le classement !</p>
-    <p class="small mut" style="margin-top:-6px">Touche un club pour voir son stade, ses joueurs et sa composition.</p><div class="ladder">${F.ADVC.map((a,i)=>`<button class="lrow${i===c.opp?' cur':''}${i<c.opp?' done':''}" data-a="advView" data-id="${i}"><span class="row" style="gap:10px;align-items:center">${advCrest(a,34)}<span>${i+1}. ${esc(a.nom)}</span></span><span>Note ${a.ovr}${i<c.opp?' · battu ✓':i===c.opp?' · prochain match':''} ›</span></button>`).join('')}</div>
-    ${c.matchs.length?`<h3 style="margin-top:16px">Derniers matchs</h3>${c.matchs.slice(-8).reverse().map(f=>`<div class="small">${dLabel(f.jour)} : ${esc(c.me.club)} <b>${f.match.moi} – ${f.match.eux}</b> ${esc(f.match.adv)} ${f.match.win?'✅':f.match.moi===f.match.eux?'🤝':'❌'}</div>`).join('')}`:''}`;}
-  else{body=`<div class="troph">${c.trophies.map(([id,nm,d,ok])=>`<div class="tro${ok?' ok':''}"><span class="ti">${ok?'🏆':'🔒'}</span><b>${esc(nm)}</b><small>${esc(d)}</small></div>`).join('')}</div>`;}
-  return `${kidTop('home')}<main class="kidmain"><section class="hero clubhero"><div class="row" style="gap:14px;align-items:center">${myCrest(56)}<h1>${esc(c.me.club)}</h1></div>
-   <div class="row" style="margin-top:10px;font-size:18px"><span>⭐ Niveau ${c.lvl}</span><span>🪙 ${c.coins} pièces</span><span>🔥 ${c.streak} jour${c.streak>1?'s':''} d’affilée</span><span>📒 ${Object.keys(c.own).length}/${F.players.length}</span></div>
-   <div class="goal"><i style="width:${pr}%"></i></div><div class="small" style="margin-top:4px">${c.xp} XP · niveau ${c.lvl+1} à ${c.xpNext} XP</div></section>
-   <nav class="ctabs">${CTABS.map(([k,l])=>`<button class="${tab===k?'on':''}" data-a="ctab" data-id="${k}">${l}${k==='packs'&&c.avail.length?` (${c.avail.length})`:''}</button>`).join('')}</nav>
+    body=`<p>Saison ${c.saison} · ${c.wins} victoire${c.wins>1?'s':''} au total${c.ligues?` · ${c.ligues} ligue${c.ligues>1?'s':''} gagnée${c.ligues>1?'s':''}`:''}.</p><p>Chaque série d’exercices (mélange ou matière) est un match contre ton prochain adversaire. Bats-le pour monter dans le classement !</p>
+    <p class="small mut" style="margin-top:-6px">Touche un club pour voir son stade, ses joueurs et sa composition.</p><div class="ladder">${F.ADVC.map((a,i)=>`<button class="lrow${i===c.opp?' cur':''}${i<c.opp?' done':''}" data-a="advView" data-id="${i}"><span class="row" style="gap:10px;align-items:center">${advCrest(a,38)}<span class="nom">${i+1}. ${esc(a.nom)}</span></span><span>Note ${a.ovr}${i<c.opp?' · battu':i===c.opp?' · prochain match':''} ${ic('suite')}</span></button>`).join('')}</div>
+    ${c.matchs.length?`<h3 style="margin-top:16px">Derniers matchs</h3>${c.matchs.slice(-8).reverse().map(f=>`<div class="small">${dLabel(f.jour)} : ${esc(c.me.club)} <b>${f.match.moi} – ${f.match.eux}</b> ${esc(f.match.adv)} ${f.match.win?'<span class="ok-t">gagné</span>':f.match.moi===f.match.eux?'<span class="mid-t">nul</span>':'<span class="ko-t">perdu</span>'}</div>`).join('')}`:''}`;}
+  else{body=`<div class="troph">${c.trophies.map(([id,nm,d,ok])=>`<div class="tro${ok?' ok':''}"><img src="img/medaille.webp" alt="${ok?'Gagné':'Pas encore gagné'}" width="104" height="104" loading="lazy"><b>${esc(nm)}</b><small>${esc(d)}</small></div>`).join('')}</div>`;}
+  return `${kidTop('home')}<main class="kidmain" style="max-width:1160px"><section class="bandeau"><div class="row" style="gap:22px;align-items:center;flex-wrap:nowrap" data-in="g">${myCrest(96)}<div class="grow"><h1>${esc(c.me.club)}</h1>
+   <div class="stats"><span>${ic('etoile')} Niveau ${c.lvl}</span><span>${ic('piece')} ${c.coins} pièces</span><span>${ic('feu')} ${c.streak} jour${c.streak>1?'s':''} d’affilée</span><span>${ic('album')} ${Object.keys(c.own).length}/${F.players.length}</span></div></div></div>
+   <div class="goal" style="margin-top:20px"><i data-w style="width:${pr}%"></i></div><div class="small" style="margin-top:7px;font-weight:600">${c.xp} XP · niveau ${c.lvl+1} à ${c.xpNext} XP</div></section>
+   <nav class="ctabs">${CTABS.map(([k,l])=>`<button class="${tab===k?'on':''}" data-a="ctab" data-id="${k}">${ic({carte:'maillot',packs:'cadeau',album:'album',equipe:'equipe',boutique:'boutique',ligue:'ligue',trophees:'medaille'}[k])} ${l}${k==='packs'&&c.avail.length?` (${c.avail.length})`:''}</button>`).join('')}</nav>
    <section class="kidcard">${body}</section></main>`;
 }
 function packView(){
-  const v=S.packView;const c=club();
-  return `${kidTop('club')}<main class="kidmain"><section class="hero" style="text-align:center"><h1>${PACKS[v.p.type].nom}</h1><p>${esc(v.p.why)}</p></section>
-  <div class="reveal">${v.cartes.map((id,i)=>{const p=F.byId[id];return i<v.shown?`<div class="rv in">${F.card(p,{labels:{}})}<div class="rvt">${v.isNew[i]?'<span class="badge b-acq">Nouveau !</span>':`<span class="badge b-av">Doublon : +${VALUE[p.rar]} 🪙</span>`}</div></div>`:`<button class="rv back" data-a="flip" aria-label="Retourner la carte">⚽</button>`}).join('')}</div>
-  <div class="row" style="justify-content:center;margin-top:20px">${v.shown<3?'<button class="btn sun big" data-a="flip">Retourner une carte</button>':`${c.avail.length?`<button class="btn sun big" data-a="openPack" data-id="${esc(c.avail[0].id)}">🎁 Pack suivant (${c.avail.length})</button>`:''}<button class="btn big" data-a="club">Mon club</button><button class="btn big" data-a="home">Accueil</button>`}</div></main>`;
+  const v=S.packView;const c=club();const ty=v.p.type;
+  if(!v.ouvert)return `${kidTop('club')}<main class="kidmain"><section class="ouvre"><h1>${PACKS[ty].nom}</h1><p style="font-size:19px;margin:0">${esc(v.p.why)}</p>
+   <button class="sachet" data-a="dechire" aria-label="Déchirer le sachet" data-in="obj"><span class="o3"><img class="corpsp" src="img/pack-${ty}.webp" alt=""><i class="lum"></i><img class="haut" src="img/pack-${ty}.webp" alt=""></span></button>
+   <button class="btn sun big" data-a="dechire">Déchirer le sachet</button></section></main>`;
+  return `${kidTop('club')}<main class="kidmain" style="max-width:1160px"><section class="ouvre" style="min-height:0"><h1>${PACKS[ty].nom}</h1></section>
+  <div class="reveal">${v.cartes.map((id,i)=>{const p=F.byId[id];return i<v.shown?`<div class="rv">${F.card(p,{labels:{}})}<div>${v.isNew[i]?'<span class="badge b-cours">Nouveau !</span>':`<span class="badge b-av">Doublon : +${VALUE[p.rar]} pièces</span>`}</div></div>`:`<button class="rv back" data-a="flip" aria-label="Retourner la carte"><span class="dos"><i class="bl"></i></span></button>`}).join('')}</div>
+  <div class="row" style="justify-content:center;margin-top:24px">${v.shown<3?'<button class="btn sun big" data-a="flip">Retourner une carte</button>':`${c.avail.length?`<button class="btn sun big" data-a="openPack" data-id="${esc(c.avail[0].id)}">${ic('cadeau')} Pack suivant (${c.avail.length})</button>`:''}<button class="btn verre big" data-a="club">Mon club</button><button class="btn verre big" data-a="home">Accueil</button>`}</div></main>`;
 }
 /* match en direct pendant une série */
 function matchState(r){
@@ -971,7 +1011,8 @@ document.addEventListener('click',e=>{
     case 'ctab':S.ctab=id;render();break;
     case 'afilt':S.afilt=id;render();break;
     case 'openPack':openPack(id);break;
-    case 'flip':S.packView.shown=Math.min(3,S.packView.shown+1);render();break;
+    case 'dechire':MO.dechirer(()=>{S.packView.ouvert=true;render();scrollTo(0,0)});break;
+    case 'flip':{const v=S.packView;if(v.shown>=3)break;v.shown++;render();MO.retourne(v.shown-1,F.byId[v.cartes[v.shown-1]].rar);break}
     case 'autoTeam':{const c=club();const used=new Set();const ownedP=Object.keys(c.own).map(i=>F.byId[i]).filter(Boolean);const ids=c.SLOTS.map(pos=>{const p=ownedP.filter(x=>x.poste===pos&&!used.has(x.id)).sort((a,b)=>b.ovr-a.ovr)[0];if(p){used.add(p.id);return p.id}return null});put('club',{id:'equipe',ids}).catch(()=>{});render();break}
     case 'buy':{const c=club();const p=F.byId[id];if(!p||c.coins<priceOf(p))break;put('club',{id:'achat-'+uid(),carte:id,prix:priceOf(p),date:new Date().toISOString()}).then(()=>toast(p.nom+' rejoint ton club !')).catch(()=>{});render();break}
     case 'saveClub':{const prof=S.d.club.find(x=>x.id==='profil')||{id:'profil'};put('club',{...prof,club:$('#clubn').value.trim().slice(0,24)}).then(()=>toast('Club enregistré.')).catch(()=>{});render();break}
