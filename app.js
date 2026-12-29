@@ -24,7 +24,9 @@ const MATS=[
 /* objet 3D de chaque matière */
 const obj=(id,cl)=>`<img class="ob${cl?' '+cl:''}" src="img/${id.toLowerCase()}.webp" alt="" width="480" height="480">`;
 const MAT=Object.fromEntries(MATS.map(m=>[m.id,m]));
-const LVL=['','Découverte','Entraînement','Expert','Défi'];
+const LVL=['','Découverte','Entraînement','Expert','Défi','Champion'];
+/* dernier niveau d’un thème : 5 s’il a des questions « Champion » (c-champion.js) */
+const maxL=id=>TH[id]&&TH[id].g5?5:4;
 const TH=Object.fromEntries(CE2.themes.map(t=>[t.id,t]));
 const themesOf=m=>CE2.themes.filter(t=>t.mat===m);
 const hasEx=t=>!!t.gen&&(!t.needsLang||!!lvOk());
@@ -81,33 +83,40 @@ function del(c,id){
   if(S.mode==='db'){const k=c+'/'+id;wq[k]=(wq[k]||Promise.resolve()).then(()=>db.collection(c).doc(id).delete()).catch(()=>toast('Suppression impossible.'));return wq[k]}
   lsSet(c);return Promise.resolve();
 }
-function changed(){S.v++;syncLang();renderBanner();if(S.view==='kid'&&(S.kid==='run'||S.kid==='atelier'||S.kid==='pack'))return;render()}
+function changed(){S.v++;poserRegle();syncLang();renderBanner();if(S.view==='kid'&&(S.kid==='run'||S.kid==='atelier'||S.kid==='pack'))return;render()}
 
 /* ---------- modèle : niveaux, révisions, statistiques ---------- */
 const scoreOf=r=>r.ok?(r.essais===1&&!r.indice?1:.5):0;
+/* Passage de niveau. Depuis le document « regle-niveaux-2 » (date), il faut plus de réussites, et sur au moins 2 jours pour les
+   deux derniers niveaux. Les réponses d’avant gardent l’ancienne règle : aucun niveau déjà gagné n’est perdu. */
+const REGLE={1:[5,6,1,3],2:[6,7,1,4],3:[7,8,2,5],4:[8,9,2,6]}; /* points, sur n réponses, jours différents, défis d’affilée */
+const regleDate=()=>{const d=S.d.club.find(x=>x.id==='regle-niveaux-2');return d?d.date:null};
+function poserRegle(){if(!ready()||S.regleOk)return;S.regleOk=true;if(!regleDate())put('club',{id:'regle-niveaux-2',date:new Date().toISOString()}).catch(()=>{S.regleOk=false})}
 let M=null,Mv=-1;
 function model(){
   if(M&&Mv===S.v)return M;
   const t0=today();
   const reps=S.d.reponses.filter(r=>!r.mission).sort((a,b)=>a.date<b.date?-1:1);
   const th={};
-  const T=id=>th[id]||(th[id]={lvl:2,win:[],stretch:0,n:0,ok:0,last:null,hist:[],l4:[],up:[],jours:new Set()});
+  const rd=regleDate();const nj=a=>new Set(a.map(w=>w.j)).size;
+  const T=id=>th[id]||(th[id]={lvl:2,win:[],stretch:[],n:0,ok:0,last:null,hist:[],l4:[],up:[],jours:new Set()});
   for(const r of reps){
     const s=T(r.theme);s.n++;if(r.ok)s.ok++;s.last=r.date;s.hist.push(r);s.jours.add(r.jour);
     if(r.cadre==='revision')continue;
-    const sc=scoreOf(r);
-    if(r.niveau===4&&s.lvl===4)s.l4.push(r);
+    const sc=scoreOf(r),neuve=rd&&r.date>rd,top=neuve?maxL(r.theme):4;
+    const [pts,n,js,df]=neuve&&REGLE[s.lvl]||[4,5,1,3];
+    if(r.niveau>=4&&s.lvl>=4)s.l4.push(r);
     if(r.niveau===s.lvl){
-      s.win.push(sc);s.stretch=0;
-      const w5=s.win.slice(-5),w4=s.win.slice(-4);
-      if(s.lvl<4&&w5.length>=5&&w5.reduce((a,b)=>a+b,0)>=4){s.lvl++;s.win=[];s.up.push({date:r.date,lvl:s.lvl})}
-      else if(s.lvl>1&&w4.length>=4&&w4.reduce((a,b)=>a+b,0)<=1){s.lvl--;s.win=[]}
-    }else if(r.niveau===s.lvl+1){
-      if(sc===1){s.stretch++;if(s.stretch>=3){s.lvl++;s.win=[];s.stretch=0;s.up.push({date:r.date,lvl:s.lvl})}}else s.stretch=0;
+      s.win.push({sc,j:r.jour});if(!neuve)s.stretch=[];
+      const w=s.win.slice(-n),w4=s.win.slice(-4),som=a=>a.reduce((x,y)=>x+y.sc,0);
+      if(s.lvl<top&&w.length>=(neuve?pts:n)&&som(w)>=pts&&nj(w)>=js)monte(s,r);
+      else if(s.lvl>1&&w4.length>=4&&som(w4)<=1){s.lvl--;s.win=[];s.stretch=[]}
+    }else if(neuve?r.niveau>s.lvl:r.niveau===s.lvl+1){
+      if(sc===1){s.stretch.push({j:r.jour});if(s.lvl<top&&s.stretch.length>=df&&nj(s.stretch)>=js)monte(s,r)}else if(r.niveau===s.lvl+1)s.stretch=[];
     }
   }
   for(const id in th){const s=th[id];const l5=s.l4.slice(-5);
-    s.acquis=s.lvl===4&&l5.length>=5&&l5.filter(r=>r.ok).length>=4&&new Set(l5.map(r=>r.jour)).size>=2;
+    s.acquis=s.lvl>=4&&l5.length>=5&&l5.filter(r=>r.ok).length>=4&&new Set(l5.map(r=>r.jour)).size>=2;
     const l20=s.hist.slice(-20);s.rate20=l20.length?l20.filter(r=>r.ok&&r.essais===1).length/l20.length:null;}
   /* révisions espacées par question */
   const rev={};
@@ -127,6 +136,10 @@ function model(){
   const missions=S.d.reponses.filter(r=>r.mission);
   M={th,rev,due,ecole,tday,tmat,missions,reps};Mv=S.v;return M;
 }
+const monte=(s,r)=>{s.lvl++;s.win=[];s.stretch=[];s.up.push({date:r.date,lvl:s.lvl})};
+/* réussite récente du premier coup, hors révisions et évaluations : elle règle le nombre de défis */
+function forme(){const l=model().reps.filter(r=>['ecole','entretien','avance','decouverte','theme'].includes(r.cadre)).slice(-30);return l.length<8?.7:l.filter(r=>scoreOf(r)===1).length/l.length}
+const nbDefis=()=>{const f=forme();return f>=.85?6:f>=.7?4:f>=.5?3:1};
 const lvlOf=id=>(model().th[id]||{lvl:2}).lvl;
 /* « En ce moment à l’école » : choix de l’adulte, sinon calendrier automatique par période */
 const CAL=[
@@ -208,7 +221,7 @@ function check(q,rep){
   if(q.time){const m=norm(s).replace(/heures?/,'h').match(/^(\d{1,2})\s*(?:h|:)\s*(\d{1,2})?(?:\s*min)?$/);
     if(!m)return {ok:false,msg:'Écris l’heure comme ceci : 3 h 30.'};
     const h=+m[1],mi=+(m[2]||0);const ok=mi===q.time[1]&&(h===q.time[0]||(q.mod12&&h%12===q.time[0]%12));return {ok}}
-  if(q.frac){const m=s.match(/^\s*(\d+)\s*\/\s*(\d+)\s*$/);if(!m)return {ok:false,msg:'Écris la fraction comme ceci : 3/4.'};return {ok:+m[1]===q.frac[0]&&+m[2]===q.frac[1]}}
+  if(q.frac){const m=s.match(/^\s*(\d+)\s*\/\s*(\d+)\s*$/);if(!m)return {ok:false,msg:'Écris la fraction comme ceci : 3/4.'};/* 3/4 vaut autant que 6/8 */return {ok:+m[2]>0&&+m[1]*q.frac[1]===+m[2]*q.frac[0]}}
   if(q.money){const v=parseMoney(s);if(isNaN(v))return {ok:false,msg:'Écris un prix comme ceci : 4,50 €.'};return {ok:Math.abs(v-q.n)<.001}}
   if(q.num||(q.n!=null&&!q.a)){const v=parseNum(s.replace(/[a-zéèûô²³ ]+$/i,''));if(isNaN(v))return {ok:false,msg:'Écris un nombre.'};return {ok:Math.abs(v-q.n)<1e-9}}
   const acc=(q.a||[]).map(norm);const r=norm(s);
@@ -226,8 +239,9 @@ const cm1Of=t=>CE2.themes.filter(x=>x.cm1&&x.mat===t.mat&&hasEx(x)&&!x.noSeries)
 const SING=/(?<!\d)(?<!\d[ \u00a0\u202f])([01])([ \u00a0\u202f])(centaine|dizaine|unité|millier|dixième|centième|millième)s\b/g;
 const sing=v=>typeof v==='string'?v.replace(SING,'$1$2$3'):v;
 function fixQ(q){for(const k of ['q','sol','x','h','texte'])if(typeof q[k]==='string')q[k]=sing(q[k]);if(Array.isArray(q.ch)){const o=q.ok;q.ch=q.ch.map(sing);if(typeof o==='string')q.ok=sing(o)}if(Array.isArray(q.items))q.items=q.items.map(sing);return q}
+const sigOf=q=>[q.q,q.texte,q.svg,q.pre,q.html,q.sol].map(x=>x||'').join('¦');
 function genQ(t,lvl,avoid){
-  for(let i=0;i<8;i++){let q=null;try{q=t.gen(lvl)}catch(e){console.warn(t.id,e)}if(!q)return null;q=fixQ(q);const sig=q.q+(q.texte||'')+(q.svg||'')+(q.pre||'')+(q.html||'');if(!avoid.has(sig)||i===7){avoid.add(sig);return q}}
+  for(let i=0;i<8;i++){let q=null;try{q=t.gen(lvl)}catch(e){console.warn(t.id,e)}if(!q)return null;q=fixQ(q);const sig=sigOf(q);if(!avoid.has(sig)||i===7){avoid.add(sig);return q}}
 }
 function buildSeries(opt){
   const m=model();const avoid=new Set();const items=[];
@@ -272,14 +286,16 @@ function buildSeries(opt){
       items.push({theme:tt.id,niveau:L,q,cadre:cd,qkey:tt.id+':'+(q.key||'')});
     }
   }
-  /* trois défis au niveau supérieur */
-  const cand=items.map((it,i)=>i).filter(i=>items[i].cadre!=='revision'&&items[i].niveau<4);
-  for(const i of R.sample(cand,Math.min(3,cand.length)).sort((a,b)=>a-b).slice(0,3)){
-    const it=items[i];const t=TH[it.theme];const q=genQ(t,it.niveau+1,avoid);if(q)Object.assign(it,{niveau:it.niveau+1,q,defi:true,qkey:t.id+':'+(q.key||'')});
-  }
+  /* défis au niveau supérieur, plus nombreux quand l’enfant réussit bien ; deux niveaux au-dessus s’il est très à l’aise sur un thème déjà vu */
+  const cand=items.map((it,i)=>i).filter(i=>items[i].cadre!=='revision'&&items[i].niveau<maxL(items[i].theme));
+  const nd0=nbDefis();
+  R.sample(cand,Math.min(nd0,cand.length)).forEach((i,k)=>{
+    const it=items[i];const t=TH[it.theme];const saut=nd0===6&&k%2&&it.niveau<=2&&m.th[t.id]&&!['avance','decouverte'].includes(it.cadre)?2:1;
+    const L=it.niveau+saut;const q=genQ(t,L,avoid);if(q)Object.assign(it,{niveau:L,q,defi:true,saut,qkey:t.id+':'+(q.key||'')});
+  });
   /* défis plutôt en fin de série */
   const nd=items.filter(x=>!x.defi),dd=items.filter(x=>x.defi);
-  return [...nd,...dd];
+  return [...nd,...dd.sort((a,b)=>a.niveau-b.niveau)];
 }
 
 /* ---------- phrase du jour ---------- */
@@ -287,9 +303,13 @@ function periodLevel(){const mo=new Date().getMonth()+1;return mo>=9&&mo<=10?1:m
 function pdjDoneToday(){return S.d.reponses.some(r=>r.cadre==='pdj'&&r.jour===today())}
 function pdjPick(bonus){
   const L=CE2.PDJ.list;const done=new Set(S.d.reponses.filter(r=>r.cadre==='pdj').map(r=>r.q&&r.q.pid));
-  const max=Math.min(4,periodLevel()+1);
-  let el=L.map((x,i)=>({x,i})).filter(o=>o.x.n<=max);
-  const und=el.filter(o=>!done.has(o.i));if(und.length)el=und;
+  /* la phrase suit les progrès : 3 phrases d’un niveau réussies à 80 % ouvrent le niveau suivant */
+  const rs=S.d.reponses.filter(r=>r.cadre==='pdj'&&r.q);let niv=1;
+  while(niv<4){const a=rs.filter(r=>r.niveau===niv).sort((a,b)=>a.date<b.date?-1:1);const ph=[...new Set(a.map(r=>r.q.pid))].slice(-3);const b=a.filter(r=>ph.includes(r.q.pid));
+    if(ph.length<3||b.filter(r=>r.ok&&r.essais===1).length/b.length<.8)break;niv++}
+  const tous=L.map((x,i)=>({x,i})).filter(o=>!o.x.skip);
+  let el=[];for(const n of [niv,niv+1,niv-1,niv+2,niv-2,niv-3,niv+3]){el=tous.filter(o=>o.x.n===n&&!done.has(o.i));if(el.length)break}
+  if(!el.length)el=tous.filter(o=>o.x.n===niv);
   const dn=Math.floor(new Date(today()+'T12:00:00').getTime()/864e5);
   el.sort((a,b)=>a.x.n-b.x.n||a.i-b.i);
   return el[bonus?Math.floor(Math.random()*el.length):dn%Math.min(el.length,8)];
@@ -392,7 +412,7 @@ function matSub(id){
   if(id==='LV'&&!lvOk())return 'Langue à choisir par un adulte';
   return (ex?`${ex} thème${ex>1?'s':''} d’exercices`:'Missions à faire avec un adulte');
 }
-const lvDots=id=>{const s=model().th[id];const l=s?s.lvl:0;return `<span class="lv" title="Niveau ${l||1} sur 4">${[1,2,3,4].map(i=>`<i class="${s&&i<=l?(s.acquis?'max':'on'):''}"></i>`).join('')}</span>`};
+const lvDots=id=>{const s=model().th[id];const l=s?s.lvl:0;return `<span class="lv" title="Niveau ${l||1} sur ${maxL(id)}">${[1,2,3,4,5].slice(0,maxL(id)).map(i=>`<i class="${s&&i<=l?(s.acquis?'max':'on'):''}"></i>`).join('')}</span>`};
 function matView(){
   const id=S.mat;const ts=themesOf(id);const x=MAT[id];
   const order={en_cours:0,vu:1,'':2};
@@ -427,13 +447,13 @@ function missionBlock(t){
 function startRun(opt,label){
   const items=buildSeries(opt);
   if(!items.length){toast(opt.revOnly?'Aucune révision pour aujourd’hui.':'Pas d’exercice disponible ici.');return}
-  MO.charge();S.run={id:uid(),label,opt,items,xp0:club().xp,lvl0:club().lvl,avoid:new Set(items.map(x=>x.q.q+(x.q.texte||'')+(x.q.svg||'')+(x.q.pre||'')+(x.q.html||''))),i:0,res:[],levels0:Object.fromEntries([...new Set(items.map(x=>x.theme))].map(id=>[id,lvlOf(id)])),curMat:TH[items[0].theme].mat};
+  MO.charge();S.run={id:uid(),label,opt,items,xp0:club().xp,lvl0:club().lvl,avoid:new Set(items.map(x=>sigOf(x.q))),i:0,res:[],levels0:Object.fromEntries([...new Set(items.map(x=>x.theme))].map(id=>[id,lvlOf(id)])),curMat:TH[items[0].theme].mat};
   newQ();S.kid='run';render();scrollTo(0,0);
 }
 function freshen(it,r){
   /* le niveau suit les progrès pendant la série : la question est fabriquée au moment de l’afficher */
   if(it.cadre==='revision'||it.cadre==='pdj'||it.cadre==='eval')return;
-  const t=TH[it.theme];const L=lvlOf(it.theme);const lv=it.defi?Math.min(4,L+1):L;
+  const t=TH[it.theme];const L=lvlOf(it.theme);const lv=it.defi?Math.min(maxL(it.theme),L+(it.saut||1)):L;
   if(lv===it.niveau)return;
   const q=genQ(t,lv,r.avoid);if(q)Object.assign(it,{niveau:lv,q,qkey:t.id+':'+(q.key||'')});
 }
@@ -737,7 +757,7 @@ function suiviV(){
   ${(weak.length||freq.length)?`<div class="card" style="margin-bottom:16px"><h3>À retravailler</h3>
    ${weak.length?`<p>Thèmes sous 60 % de réussite du premier coup sur les 20 dernières questions : ${weak.map(t=>`<span class="badge b-cours">${esc(t.titre)}</span>`).join(' ')}</p>`:''}
    ${freq.length?`<div class="scroll"><table><thead><tr><th>Erreur fréquente</th><th>Réponses données</th><th>Bonne réponse</th><th class="n">Fois</th></tr></thead><tbody>${freq.map(a=>{const l=a[a.length-1];return `<tr><td><span class="small mut">${esc(TH[l.theme]?.titre||'')}</span><br>${esc(l.q.q)}</td><td>${[...new Set(a.map(r=>r.rep))].slice(-3).map(esc).join(' · ')}</td><td><b>${esc(l.q.sol)}</b></td><td class="n">${a.length}</td></tr>`}).join('')}</tbody></table></div>`:''}</div>`:''}
-  <div class="card scroll" style="margin-bottom:16px"><h3>Thèmes travaillés</h3><p class="small mut" style="margin-top:0">Le niveau monte après 5 bonnes réponses sur les 6 dernières, ou 3 défis réussis du premier coup. Il redescend après 3 erreurs sur 4. « Acquis » : niveau Défi, 4 réussites sur les 5 dernières questions de ce niveau, sur au moins 2 jours.</p>
+  <div class="card scroll" style="margin-bottom:16px"><h3>Thèmes travaillés</h3><p class="small mut" style="margin-top:0">Il faut de plus en plus de réussites du premier coup pour monter : 5 sur 6 pour quitter Découverte, 6 sur 7 pour Entraînement, 7 sur 8 pour Expert et 8 sur 9 pour Défi. Plusieurs défis réussis d’affilée font aussi monter (3, 4, 5 puis 6). Les deux derniers passages demandent de réussir sur au moins 2 jours différents. Le niveau redescend après 3 erreurs sur 4. « Acquis » : niveau Défi ou Champion, 4 réussites sur les 5 dernières questions, sur au moins 2 jours. Le nombre de défis par série (1 à 6) s’adapte à la réussite récente.</p>
    <table><thead><tr><th>Thème</th><th>École</th><th>Niveau</th><th class="n">Questions</th><th class="n">1er coup (20 dern.)</th><th>Dernière fois</th></tr></thead><tbody>${thRows||'<tr><td colspan="6" class="mut">Aucun thème travaillé.</td></tr>'}</tbody></table></div>
   <div class="card scroll"><h3>Jour par jour</h3><table><thead><tr><th>Jour</th><th class="n">Temps</th><th class="n">Questions</th><th class="n">1er coup</th><th>Matières (≥ 1 min)</th></tr></thead><tbody>${dayRows||'<tr><td colspan="5" class="mut">Rien sur les 14 derniers jours.</td></tr>'}</tbody></table></div>`;
 }
@@ -804,18 +824,24 @@ const VALUE={bronze:10,argent:25,or:60,legende:150},PRICE={bronze:60,argent:150,
 const PACKS={bronze:{nom:'Pack Bronze',odds:[.70,.25,.045,.005],min:null},argent:{nom:'Pack Argent',odds:[.40,.45,.13,.02],min:'argent'},or:{nom:'Pack Or',odds:[.15,.45,.33,.07],min:'or'},legende:{nom:'Pack Légende',odds:[0,0,.6,.4],min:'legende'}};
 const RORD=['bronze','argent','or','legende'];
 const priceOf=p=>Math.round(PRICE[p.rar]*(p.icone?1.6:p.star?1.4:1)/10)*10;
-const xpNeed=L=>75*L*(L+1);
+/* points pour quitter le niveau L : 150 × L avant la nouvelle règle, 200 × L à partir du niveau atteint ce jour-là */
+const xpNeed0=L=>75*L*(L+1);
+const xpNeedDe=l0=>L=>L<l0?xpNeed0(L):xpNeed0(l0-1)+100*(L*(L+1)-(l0-1)*l0);
 const STATLAB={TIR:'Maths',PAS:'Français',DRI:'Sciences',VIT:'Régularité',DEF:'Révisions',PHY:'Écriture'};
+/* points d’une réponse ; une question « Champion » réussie du premier coup en vaut 5 de plus */
+const xpDe=r=>r.atelier?(r.note||0)*5:r.mission?(r.statut==='valide'?30:0):!r.ok?0:(r.essais===1&&!r.indice?(r.niveau>=5?15:10):5)+(r.defi&&r.essais===1?10:0);
 let CL=null,CLv=-1;
 function club(){
   if(CL&&CLv===S.v)return CL;
   const m=model();const reps=S.d.reponses;const docs=S.d.club;
-  let xp=0,okN=0,defisOk=0;
+  let xp=0,okN=0,defisOk=0,xp0=0;const rd=regleDate();
   for(const r of reps){
+    if(!rd||r.date<=rd)xp0+=xpDe(r);
     if(r.atelier){xp+=(r.note||0)*5;continue}
     if(r.mission){if(r.statut==='valide')xp+=30;continue}
-    if(r.ok){okN++;xp+=r.essais===1&&!r.indice?10:5;if(r.defi&&r.essais===1){xp+=10;defisOk++}}
+    if(r.ok){okN++;xp+=xpDe(r)-(r.defi&&r.essais===1?10:0);if(r.defi&&r.essais===1){xp+=10;defisOk++}}
   }
+  let l0=1;while(xp0>=xpNeed0(l0))l0++;const xpNeed=rd?xpNeedDe(l0):xpNeed0;
   let lvl=1;while(xp>=xpNeed(lvl))lvl++;
   /* jours actifs et série de jours */
   const perDay={};for(const r of reps)perDay[r.jour]=(perDay[r.jour]||0)+1;
@@ -864,7 +890,7 @@ function club(){
    ['w5','5 victoires','Gagne 5 matchs',wins>=5],['league','Champion !','Remporte la ligue',ligues>=1],['team','Équipe complète','Aligne 11 joueurs',fullTeam],
    ['leg','Légende','Obtiens une carte Légende',Object.keys(own).some(id=>F.byId[id]&&F.byId[id].rar==='legende')],['alb25','Collectionneur','25 % de l’album',n>=F.players.length/4],['alb50','Grand collectionneur','La moitié de l’album',n>=F.players.length/2],['alb100','Album complet','Les '+F.players.length+' joueurs',n>=F.players.length],['star1','Première star','Obtiens un vrai joueur',Object.keys(own).some(id=>F.byId[id]&&F.byId[id].star&&!F.byId[id].icone)],['star10','Galactique','10 stars dans ton club',Object.keys(own).filter(id=>F.byId[id]&&F.byId[id].star).length>=10],['icone','Icône','Obtiens une icône du football',Object.keys(own).some(id=>F.byId[id]&&F.byId[id].icone)],
    ['pdj10','Analyste','10 phrases du jour',fins.filter(f=>f.type==='pdj').length>=10],['atl8','Écrivain','8/10 ou plus à l’atelier',reps.some(r=>r.atelier&&r.note>=8)],
-   ['defi4','Niveau Défi','Atteins le niveau Défi dans un thème',Object.values(m.th).some(s=>s.lvl===4)],['acq5','Expert','5 thèmes acquis',Object.values(m.th).filter(s=>s.acquis).length>=5],
+   ['defi4','Niveau Défi','Atteins le niveau Défi dans un thème',Object.values(m.th).some(s=>s.lvl>=4)],['champ5','Niveau Champion','Atteins le niveau Champion dans un thème',Object.values(m.th).some(s=>s.lvl>=5)],['acq5','Expert','5 thèmes acquis',Object.values(m.th).filter(s=>s.acquis).length>=5],
    ['all','Touche-à-tout','Travaille dans 5 matières',new Set(m.reps.map(r=>r.mat)).size>=5],['me75','Carte en or','Ta carte atteint 75',ovr>=75]];
   CL={xp,lvl,xpPrev:lvl>1?xpNeed(lvl-1):0,xpNext:xpNeed(lvl),streak,best,fins,matchs,opp,saison,wins,ligues,earned,avail,opened,own,coins,team,teamOvr,SLOTS,me,trophies:T,okN,defisOk};CLv=S.v;return CL;
 }
@@ -1050,5 +1076,5 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&S.view==='kid'&&S.ki
 /* ---------- démarrage ---------- */
 fetch('base.json').then(r=>r.json()).then(b=>{S.base=b;S.comp=new Map([...b.competences,...(CE2.CM1REF||[])].map(c=>[c.competence_id,c]));if(S.view==='adult')render()}).catch(()=>{S.base=null});
 renderBanner();startStore();
-window.__ce2={S,model,buildSeries,check,TH};
+window.__ce2={S,club,forme,nbDefis,pdjPick,model,buildSeries,check,TH};
 })();

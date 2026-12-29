@@ -93,6 +93,7 @@ function conjGen(t,easy,all){
     return {t:'in',q:`Récris le verbe ${TAU[t]} :\n« ${MARK[src][0]} ${s.t} ${f0} ${c}. »\n${MARK[t][0]} ${s.t} ___ ${c}.`,a:fs,sol:fs[0],h:HINT[t]+' Trouve d’abord l’infinitif du verbe.',x:`Le verbe est ${V[v].inf}. ${cap(TN[t])} : ${s.t} ${fs[0]}.`,key:`${t}-${v}-${s.p}`};
   };
 }
+CE2.CONJ={V,forms,subj,SUBP,SUBN,MARK,TAU,TN};
 const IRR=['aller','faire','dire','venir','pouvoir','voir','vouloir','prendre'];
 const g1=G1.map(x=>x[0]);
 const tbl=(v,t)=>`<table class="conj">${[0,1,2,3,4,5].map(p=>{const s=SUBP.find(x=>x.p===p);const f=forms(v,t,s)[0];return `<tr><td>${subj(s,f).trim()}${p===2?'/elle':p===5?'/elles':''}</td><td><b>${f}</b></td></tr>`}).join('')}</table>`;
