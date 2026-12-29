@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "entrainement-primaire",
+  "main": "serveur/index.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  // le site est servi tel quel ; seules les adresses /api/ passent par le serveur
+  "assets": { "directory": "./site", "run_worker_first": ["/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "BASE", "class_name": "Base" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Base"] }],
+  "observability": { "enabled": true }
+}

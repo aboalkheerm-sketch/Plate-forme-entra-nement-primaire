@@ -2,6 +2,7 @@
 (()=>{
 'use strict';
 const R=CE2.R,ic=CE2.ic,MO=CE2.MO;
+const CPT=()=>window.CE2_COMPTE&&CE2_COMPTE.actif?CE2_COMPTE:null; /* comptes en ligne, voir compte.js */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -336,6 +337,7 @@ function renderBanner(){
   const b=$('#banner');let h='';
   if(S.err)h=`<div class="banner err">${esc(S.err)}</div>`;
   else if(S.mode==='local')h=`<div class="banner">${esc(S.modeWhy||'')} Les réponses sont gardées seulement sur cet appareil.</div>`;
+  else if(CPT()&&CPT().attente)h=`<div class="banner">Pas de connexion. ${CPT().attente>1?CPT().attente+' enregistrements sont gardés':'Ton dernier enregistrement est gardé'} sur cet appareil et partiront tout seuls. Tu peux continuer.</div>`;
   else if(S.slow)h='<div class="banner">Les données mettent du temps à arriver. Vérifiez la connexion.</div>';
   b.innerHTML=h;
 }
@@ -410,11 +412,13 @@ function homeView(){
    <button data-a="${pd?'pdjBonus':'pdj'}">${ic(pd?'ok':'stylo')}<span><b>Phrase du jour</b><small>${pd?'Faite aujourd’hui. En refaire une en bonus':'Une phrase à étudier'}</small></span></button>
    <button data-a="atelier">${ic('atelier')}<span><b>Atelier d’écriture</b><small>Écris, puis fais corriger ton texte</small></span></button>
    <button data-a="evalSetup">${ic('eval')}<span><b>Préparer une évaluation</b><small>Choisis tes thèmes, avec une note sur 20</small></span></button>
-   ${nd?`<button data-a="revs">${ic('rev')}<span><b>Mes révisions (${nd})</b><small>Les questions à retravailler aujourd’hui</small></span></button>`:''}</nav>
+   ${nd?`<button data-a="revs">${ic('rev')}<span><b>Mes révisions (${nd})</b><small>Les questions à retravailler aujourd’hui</small></span></button>`:''}
+   ${CPT()&&CPT().moi.inviter&&!CPT().suivi?`<button data-a="inviter">${ic('cadeau')}<span><b>Inviter un copain</b><small>Il aura son propre club et ses propres progrès</small></span></button>`:''}</nav>
   <div class="wrap">
   ${E.length?`<h2 class="sec">Au programme en ce moment</h2><div class="progr">${E.slice(0,10).map(t=>`<button class="chipb" data-a="theme" data-id="${t.id}">${MAT[t.mat].ic} ${esc(t.titre)}</button>`).join('')}</div>`:''}
   <h2 class="sec">Choisis une matière</h2>
   <div class="mats">${MATS.map((x,i)=>`<button class="mat${i<2?' gd':''}" style="--mc:${x.c}" data-a="mat" data-id="${x.id}"><span class="nm">${esc(x.id==='LV'&&lvOk()?lvOk():x.nom)}</span><small>${matSub(x.id)}</small>${hot[x.id]?`<span class="hot">${hot[x.id]} en cours à l’école</span>`:''}${obj(x.id).replace('<img','<img data-fl="ob-'+x.id+'"')}</button>`).join('')}</div>
+  ${CPT()&&!CPT().suivi?`<div class="row" style="margin-top:34px;justify-content:center"><span class="mut">Tu joues avec le compte de ${esc(CPT().moi.pseudo)}.</span><button class="btn sm" data-a="sortir">Changer de joueur</button></div>`:''}
   </div></main>`;
 }
 function matSub(id){
@@ -719,9 +723,9 @@ function gateView(){
 const TABS=[['suivi','Suivi'],['ecole','À l’école'],['valider','À valider'],['hist','Historique'],['prog','Programme'],['regl','Réglages']];
 function adultView(){
   const nv=model().missions.filter(r=>r.statut==='a_valider').length;
-  return `<header class="top"><div class="wrap"><h1>Espace adulte</h1><span class="grow"></span><button class="btn verre" data-a="home">Espace enfant ${ic('d')}</button>
+  return `<header class="top"><div class="wrap"><h1>Espace adulte</h1><span class="grow"></span>${CPT()&&CPT().suivi?`<button class="btn verre" data-a="retourParent">${ic('g')} Tous les joueurs</button>`:`<button class="btn verre" data-a="home">Espace enfant ${ic('d')}</button>`}
   <nav class="tabs">${TABS.map(([k,l])=>`<button class="${S.tab===k?'on':''}" data-a="tab" data-id="${k}">${ic(k)} ${l}${k==='valider'&&nv?` (${nv})`:''}</button>`).join('')}</nav></div></header>
-  <main class="wrap amain">${!reg().code?`<div class="card" style="margin-bottom:16px">Aucun code adulte n’est défini : cet espace est ouvert depuis l’espace enfant. <button class="btn sm" data-a="tab" data-id="regl">Choisir un code</button></div>`:''}
+  <main class="wrap amain">${!reg().code&&!(CPT()&&CPT().suivi)?`<div class="card" style="margin-bottom:16px">Aucun code adulte n’est défini : cet espace est ouvert depuis l’espace enfant. <button class="btn sm" data-a="tab" data-id="regl">Choisir un code</button></div>`:''}
   ${({suivi:suiviV,ecole:ecoleV,valider:validV,hist:histV,prog:progV,regl:reglV})[S.tab]()}</main>`;
 }
 function days(n){const a=[];const t=today();for(let i=n-1;i>=0;i--)a.push(addDays(t,-i));return a}
@@ -825,7 +829,7 @@ function reglV(){
   <div class="card"><h3>Code adulte</h3><form id="fCode"><label for="rcode">Code (4 à 8 chiffres)</label><input id="rcode" inputmode="numeric" autocomplete="off" placeholder="${r.code?'Code défini : laisser vide pour le garder':'Aucun code'}">
    <p class="small mut">Le code sépare les deux espaces sur une tablette partagée. Ce n’est pas une protection forte.</p>
    <div class="row"><button class="btn p">Enregistrer</button>${r.code?'<button type="button" class="btn ghost" data-a="rmCode">Retirer le code</button>':''}</div></form></div>
-  <div class="card"><h3>Données</h3><p class="small">Stockage : ${S.mode==='db'?'en ligne, lié à cette page (visible depuis vos appareils connectés)':'sur cet appareil seulement'}. ${S.d.reponses.length} réponses, ${S.d.temps.length} relevés de temps.</p>
+  <div class="card"><h3>Données</h3><p class="small">Stockage : ${S.mode==='db'?CPT()?'en ligne, dans le compte du joueur (retrouvé sur tous ses appareils)':'en ligne, lié à cette page (visible depuis vos appareils connectés)':'sur cet appareil seulement'}. ${S.d.reponses.length} réponses, ${S.d.temps.length} relevés de temps.</p>
    <button class="btn" data-a="export">Afficher une copie des données</button><div id="exp"></div></div>
   <div class="card"><h3>Crédits</h3><p class="small mut" style="margin:0">Icônes : Phosphor Icons (MIT). Animaux des écussons : <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a>, par Lorc, Delapouite et contributeurs (CC BY 3.0). Stade, ballon et objets : images de synthèse créées pour ce site.</p></div></div>`;
 }
@@ -1069,7 +1073,10 @@ document.addEventListener('click',e=>{
     case 'valid':{const r=S.d.reponses.find(x=>x.id===id);if(!r)break;const obs=($('#obs-'+id)||{}).value||'';put('reponses',{...r,statut:b.dataset.s,ok:b.dataset.s==='valide',validation:{jour:today(),obs}}).catch(()=>{});render();break}
     case 'more':S.histN+=200;render();break;
     case 'rmCode':put('reglages',{...reg(),code:''}).then(()=>toast('Code retiré.')).catch(()=>{});render();break;
-    case 'export':{const t=JSON.stringify({exporte_le:new Date().toISOString(),reglages:S.d.reglages.map(r=>({...r,code:r.code?'(masqué)':''})),ecole:S.d.ecole,temps:S.d.temps,reponses:S.d.reponses},null,1);$('#exp').innerHTML=`<label for="expt">Copie (sélectionnez puis copiez)</label><textarea id="expt" rows="8" readonly>${esc(t)}</textarea>`;break}
+    case 'inviter':CPT().inviter();break;
+    case 'sortir':flushTime();CPT().sortir();break;
+    case 'retourParent':CPT().retourParent();break;
+    case 'export':{const t=JSON.stringify({exporte_le:new Date().toISOString(),reglages:S.d.reglages.map(r=>({...r,code:r.code?'(masqué)':''})),ecole:S.d.ecole,temps:S.d.temps,reponses:S.d.reponses,club:S.d.club});$('#exp').innerHTML=`<label for="expt">Copie (sélectionnez puis copiez)</label><textarea id="expt" rows="8" readonly>${esc(t)}</textarea>`;break}
   }
 });
 document.addEventListener('submit',e=>{
@@ -1089,6 +1096,6 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&S.view==='kid'&&S.ki
 
 /* ---------- démarrage ---------- */
 fetch('base.json').then(r=>r.json()).then(b=>{S.base=b;S.comp=new Map([...b.competences,...(CE2.CM1REF||[])].map(c=>[c.competence_id,c]));if(S.view==='adult')render()}).catch(()=>{S.base=null});
-renderBanner();startStore();
+(window.CE2_ACCUEIL||Promise.resolve()).then(()=>{if(CPT()){CPT().maj=renderBanner;if(CPT().suivi){S.view='adult';S.unlocked=true}}renderBanner();startStore()});
 window.__ce2={S,club,forme,nbDefis,pdjPick,model,buildSeries,check,TH};
 })();
